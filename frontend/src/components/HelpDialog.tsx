@@ -18,31 +18,31 @@ interface HelpDialogProps {
 const STEPS = [
   {
     icon: KeyRound,
-    title: "Get your model keys",
-    body: "AeroTwin runs on Gemini first and falls back to Groq. Create a free key in Google AI Studio and, optionally, a second one in the Groq console.",
+    title: "Generate your API keys",
+    body: "AeroTwin uses Gemini as its primary reasoning model with automatic Groq failover. Create a free API key from Google AI Studio and optionally a backup key from Groq Console.",
   },
   {
     icon: Rocket,
-    title: "Add them to the session",
-    body: "Open API Settings in the command center and paste the key. It stays in this browser session only — or set GEMINI_API_KEY / GROQ_API_KEY in the backend .env.",
+    title: "Enter keys in API Settings",
+    body: "Click the API button in the dashboard header, choose Gemini or Groq, and paste your key. Keys stay strictly in your current browser session.",
   },
   {
     icon: MessageSquare,
-    title: "Ask the airspace",
-    body: "Type a question in plain language. The agent plans, calls its telemetry, spatial and visualization tools, then streams the answer.",
+    title: "Query the airspace",
+    body: "Ask anything in plain English — storm intersections, flight altitudes, traffic breakdowns, or camera fly-tos on the 3D globe.",
   },
   {
     icon: BrainCircuit,
-    title: "Read the reasoning",
-    body: "Every reply exposes the reasoning trace and the tool calls behind it, so you can audit how a conclusion was reached.",
+    title: "Inspect reasoning & tools",
+    body: "Expand the Thinking trace on any response to audit the agent's step-by-step reasoning and live MCP tool calls.",
   },
 ];
 
 const PROMPTS = [
-  "Find flights inside severe turbulence",
+  "Find flights near active severe storms",
   "Show altitude distribution of airborne flights",
   "Fly to the North Atlantic SIGMET and list nearby aircraft",
-  "Chart traffic by origin country",
+  "Chart traffic volume by origin country",
 ];
 
 export default function HelpDialog({ open, onClose }: HelpDialogProps) {
@@ -58,28 +58,28 @@ export default function HelpDialog({ open, onClose }: HelpDialogProps) {
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-[80] flex items-start justify-center overflow-y-auto bg-ink-950/80 p-4 py-10 backdrop-blur-md">
+    <div className="fixed inset-0 z-[80] flex items-start justify-center overflow-y-auto bg-black/60 p-4 py-10 backdrop-blur-md">
       <button
         type="button"
         aria-label="Close help"
         onClick={onClose}
         className="absolute inset-0 cursor-default"
       />
-      <div className="relative z-10 w-full max-w-2xl animate-slide-in rounded-2xl border border-white/10 bg-ink-900 shadow-panel">
-        <div className="flex items-start justify-between gap-4 border-b border-white/[0.07] px-6 py-5">
+      <div className="relative z-10 w-full max-w-2xl animate-slide-in rounded-2xl border border-border-strong bg-surface shadow-luxury">
+        <div className="flex items-start justify-between gap-4 border-b border-border-subtle px-6 py-5">
           <div>
-            <p className="eyebrow text-jet/80">Quick start</p>
-            <h2 className="mt-1.5 font-display text-xl font-semibold tracking-tight text-white">
+            <p className="eyebrow text-copper">Quick Start Guide</p>
+            <h2 className="mt-1.5 font-serif text-2xl font-medium tracking-tight text-ink-primary">
               How to use AeroTwin
             </h2>
-            <p className="mt-1 text-[13px] leading-relaxed text-slate-400">
-              Four steps from a blank session to a working airspace command center.
+            <p className="mt-1 text-sm leading-relaxed text-ink-muted">
+              Four simple steps from a fresh session to live autonomous airspace intelligence.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-white/10 p-1.5 text-slate-400 transition hover:border-white/20 hover:text-white"
+            className="rounded-lg border border-border-subtle p-1.5 text-ink-muted transition hover:border-copper/40 hover:text-ink-primary"
           >
             <X className="h-4 w-4" />
           </button>
@@ -89,36 +89,38 @@ export default function HelpDialog({ open, onClose }: HelpDialogProps) {
           {STEPS.map((step, i) => (
             <div
               key={step.title}
-              className="flex gap-3.5 rounded-xl border border-white/[0.06] bg-white/[0.02] p-3.5"
+              className="flex gap-3.5 rounded-xl border border-border-subtle bg-elevated/50 p-4"
             >
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-jet/25 bg-jet/10">
-                <step.icon className="h-4 w-4 text-jet" />
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-copper/25 bg-copper-soft">
+                <step.icon className="h-4 w-4 text-copper" />
               </div>
               <div className="min-w-0">
-                <p className="text-[13px] font-semibold text-white">
-                  <span className="mr-1.5 font-mono text-[11px] text-jet/70">
+                <p className="text-sm font-semibold text-ink-primary">
+                  <span className="mr-2 font-mono text-xs text-copper">
                     0{i + 1}
                   </span>
                   {step.title}
                 </p>
-                <p className="mt-1 text-xs leading-relaxed text-slate-400">{step.body}</p>
+                <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
+                  {step.body}
+                </p>
                 {i === 0 && (
-                  <div className="mt-2 flex flex-wrap gap-2">
+                  <div className="mt-2.5 flex flex-wrap gap-2">
                     <a
                       href="https://aistudio.google.com/apikey"
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/[0.03] px-2 py-1 font-mono text-[10px] text-ice transition hover:border-ice/40"
+                      className="inline-flex items-center gap-1 rounded-lg border border-copper/30 bg-copper-soft px-2.5 py-1 font-mono text-[11px] font-medium text-copper transition hover:bg-copper hover:text-white"
                     >
-                      Gemini key <ArrowUpRight className="h-3 w-3" />
+                      Get Gemini API Key <ArrowUpRight className="h-3 w-3" />
                     </a>
                     <a
                       href="https://console.groq.com/keys"
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/[0.03] px-2 py-1 font-mono text-[10px] text-ice transition hover:border-ice/40"
+                      className="inline-flex items-center gap-1 rounded-lg border border-gold/30 bg-gold-soft px-2.5 py-1 font-mono text-[11px] font-medium text-gold transition hover:bg-gold hover:text-white"
                     >
-                      Groq key <ArrowUpRight className="h-3 w-3" />
+                      Get Groq API Key <ArrowUpRight className="h-3 w-3" />
                     </a>
                   </div>
                 )}
@@ -126,13 +128,13 @@ export default function HelpDialog({ open, onClose }: HelpDialogProps) {
             </div>
           ))}
 
-          <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3.5">
-            <p className="eyebrow text-slate-500">Try asking</p>
+          <div className="rounded-xl border border-border-subtle bg-elevated/40 p-4">
+            <p className="eyebrow text-ink-muted">Example Prompts</p>
             <div className="mt-2.5 flex flex-wrap gap-2">
               {PROMPTS.map((p) => (
                 <span
                   key={p}
-                  className="rounded-full border border-white/10 px-2.5 py-1 text-[11px] text-slate-300"
+                  className="rounded-full border border-border-strong bg-surface px-3 py-1 text-xs text-ink-secondary"
                 >
                   {p}
                 </span>
@@ -141,11 +143,15 @@ export default function HelpDialog({ open, onClose }: HelpDialogProps) {
           </div>
         </div>
 
-        <div className="flex items-center justify-between gap-3 border-t border-white/[0.07] px-6 py-4">
-          <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-slate-600">
-            esc to close
+        <div className="flex items-center justify-between gap-3 border-t border-border-subtle px-6 py-4">
+          <p className="font-mono text-[10.5px] uppercase tracking-[0.18em] text-ink-muted">
+            Press ESC to close
           </p>
-          <button type="button" onClick={onClose} className="btn-primary !py-2 !text-xs">
+          <button
+            type="button"
+            onClick={onClose}
+            className="btn-primary !py-2 !px-5 !text-xs"
+          >
             Got it
           </button>
         </div>

@@ -21,6 +21,7 @@ import AnalyticsDashboard from "@/components/AnalyticsDashboard";
 import ChatPanel from "@/components/ChatPanel";
 import BrandMark, { Wordmark } from "@/components/BrandMark";
 import HelpDialog from "@/components/HelpDialog";
+import { ThemeToggle } from "@/components/ThemeProvider";
 import { isBackendHealthy } from "@/types/aerotwin";
 import type {
   ChartConfig,
@@ -34,13 +35,13 @@ import type {
 const CesiumGlobe = dynamic(() => import("@/components/CesiumGlobe"), {
   ssr: false,
   loading: () => (
-    <div className="flex h-full w-full flex-col items-center justify-center gap-4 rounded-2xl border border-white/[0.07] bg-ink-900/70">
+    <div className="luxury-panel flex h-full w-full flex-col items-center justify-center gap-3">
       <div className="relative flex h-12 w-12 items-center justify-center">
-        <span className="absolute inset-0 animate-ping rounded-full border border-jet/40" />
-        <Plane className="h-5 w-5 text-jet" />
+        <span className="absolute inset-0 animate-ping rounded-full border border-copper/40" />
+        <Plane className="h-5 w-5 text-copper" />
       </div>
-      <p className="font-mono text-[10px] uppercase tracking-[0.24em] text-slate-500">
-        initialising airspace
+      <p className="eyebrow text-[10px] text-ink-muted">
+        Initializing 3D airspace
       </p>
     </div>
   ),
@@ -71,7 +72,6 @@ export default function CommandCenterPage() {
   const [showKey, setShowKey] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
 
-  // Hydrate runtime provider & session API key from sessionStorage only
   useEffect(() => {
     try {
       const savedProvider = sessionStorage.getItem("aerotwin_provider");
@@ -171,7 +171,7 @@ export default function CommandCenterPage() {
       if (!res.ok) {
         throw new Error(`HTTP ${res.status}`);
       }
-      setSyncMessage("Telemetry refreshed");
+      setSyncMessage("Synced");
       await fetchTelemetry();
     } catch {
       setSyncMessage("Sync failed");
@@ -185,42 +185,44 @@ export default function CommandCenterPage() {
   const online = !backendOffline && isBackendHealthy(health);
 
   return (
-    <div className="flex min-h-screen w-full flex-col bg-ink-950 lg:h-screen lg:overflow-hidden">
-      {/* Header */}
-      <header className="relative z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-white/[0.07] bg-ink-950/90 px-3 backdrop-blur-xl sm:px-4">
-        <div className="flex min-w-0 items-center gap-3">
+    <div className="flex min-h-screen w-full flex-col overflow-x-hidden bg-canvas text-ink-primary lg:h-screen lg:overflow-hidden">
+      {/* Clean Executive Header */}
+      <header className="relative z-30 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border-subtle bg-surface/90 px-3 backdrop-blur-xl sm:gap-3 sm:px-5">
+        <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
           <Link href="/" className="group flex items-center gap-2.5">
             <BrandMark className="h-8 w-8" />
             <Wordmark />
           </Link>
-          <span className="hidden h-4 w-px bg-white/10 sm:block" />
-          <span className="hidden font-mono text-[9.5px] uppercase tracking-[0.22em] text-slate-500 sm:block">
+          <span className="hidden h-4 w-px bg-border-strong sm:block" />
+          <span className="hidden eyebrow text-[11px] text-ink-muted sm:block">
             Command Center
           </span>
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2">
-          {/* Connection status */}
+          {/* Connection Status */}
           <span
-            className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] ${
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.1em] ${
               online
-                ? "border-emerald-400/25 bg-emerald-400/[0.08] text-emerald-300"
-                : "border-red-400/25 bg-red-400/[0.08] text-red-300"
+                ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-500"
+                : "border-rose-500/30 bg-rose-500/10 text-rose-500"
             }`}
           >
             {online ? (
-              <span className="relative flex h-1.5 w-1.5">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-70" />
-                <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-400" />
+              <span className="relative flex h-2 w-2">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
               </span>
             ) : (
-              <WifiOff className="h-3 w-3" />
+              <WifiOff className="h-3.5 w-3.5" />
             )}
-            <span className="hidden sm:inline">{online ? "Connected" : "Offline"}</span>
+            <span className="hidden sm:inline">
+              {online ? "Connected" : "Offline"}
+            </span>
           </span>
 
           {syncMessage && (
-            <span className="hidden font-mono text-[10px] text-ember md:inline">
+            <span className="hidden font-mono text-xs text-copper md:inline">
               {syncMessage}
             </span>
           )}
@@ -229,71 +231,76 @@ export default function CommandCenterPage() {
             type="button"
             onClick={handleTriggerEtl}
             disabled={isSyncing}
-            className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-slate-300 transition hover:border-jet/40 hover:text-jet disabled:opacity-50"
-            title="Pull a fresh telemetry cycle"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border-subtle bg-surface px-2.5 font-mono text-[11px] uppercase tracking-[0.1em] text-ink-secondary transition hover:border-copper/50 hover:text-copper disabled:opacity-50"
+            title="Refresh live telemetry"
           >
-            <RefreshCw className={`h-3 w-3 ${isSyncing ? "animate-spin" : ""}`} />
-            <span className="hidden md:inline">{isSyncing ? "Syncing" : "Sync"}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setShowKeyModal(true)}
-            className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] transition ${
-              apiKey
-                ? "border-emerald-400/25 bg-emerald-400/[0.08] text-emerald-300"
-                : "border-white/10 bg-white/[0.03] text-slate-300 hover:border-jet/40 hover:text-jet"
-            }`}
-            title="Configure model provider and API key"
-          >
-            <KeyRound className="h-3 w-3" />
+            <RefreshCw className={`h-3.5 w-3.5 ${isSyncing ? "animate-spin" : ""}`} />
             <span className="hidden md:inline">
-              {apiKey ? `${provider}` : "API"}
+              {isSyncing ? "Syncing" : "Sync"}
             </span>
           </button>
 
           <button
             type="button"
+            onClick={() => setShowKeyModal(true)}
+            className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 font-mono text-[11px] uppercase tracking-[0.1em] transition ${
+              apiKey
+                ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-500"
+                : "border-border-subtle bg-surface text-ink-secondary hover:border-copper/50 hover:text-copper"
+            }`}
+            title="Configure LLM API Key"
+          >
+            <KeyRound className="h-3.5 w-3.5" />
+            <span className="hidden md:inline">
+              {apiKey ? provider : "API Key"}
+            </span>
+          </button>
+
+          <ThemeToggle />
+
+          <button
+            type="button"
             onClick={() => setHelpOpen(true)}
-            className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/10 text-slate-400 transition hover:border-jet/40 hover:text-jet"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border-subtle bg-surface text-ink-secondary transition hover:border-copper/50 hover:text-copper"
             title="How to use"
           >
-            <HelpCircle className="h-3.5 w-3.5" />
+            <HelpCircle className="h-4 w-4" />
           </button>
 
           <Link
             href="/"
-            className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/10 text-slate-400 transition hover:border-white/25 hover:text-white"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border-subtle bg-surface text-ink-secondary transition hover:border-border-strong hover:text-ink-primary"
             title="Back to landing page"
           >
-            <ArrowLeft className="h-3.5 w-3.5" />
+            <ArrowLeft className="h-4 w-4" />
           </Link>
         </div>
       </header>
 
-      {/* Offline banner */}
+      {/* Offline Banner */}
       {backendOffline && (
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-red-400/20 bg-red-950/25 px-4 py-1.5">
-          <p className="flex items-center gap-2 font-mono text-[10.5px] text-red-200">
-            <WifiOff className="h-3 w-3 text-red-400" />
-            No telemetry from
-            <code className="text-red-300">{API_BASE}</code>
-            — start the FastAPI backend to stream flights and SIGMETs.
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-rose-500/25 bg-rose-500/10 px-4 py-2">
+          <p className="flex items-center gap-2 font-mono text-xs text-rose-500">
+            <WifiOff className="h-3.5 w-3.5 shrink-0" />
+            <span className="break-all">
+              Unable to reach telemetry backend at{" "}
+              <code className="underline">{API_BASE}</code>
+            </span>
           </p>
           <button
             type="button"
             onClick={fetchTelemetry}
-            className="rounded border border-red-400/30 px-2 py-0.5 font-mono text-[10px] text-red-200 transition hover:bg-red-900/30"
+            className="rounded-md border border-rose-500/35 px-3 py-1 font-mono text-xs text-rose-500 transition hover:bg-rose-500/15"
           >
             Retry
           </button>
         </div>
       )}
 
-      {/* Body */}
-      <main className="grid min-h-0 flex-1 grid-cols-1 gap-3 p-3 lg:grid-cols-12">
-        <section className="flex min-h-0 flex-col gap-3 lg:col-span-8">
-          <div className="relative min-h-[380px] lg:min-h-0 lg:flex-[1.35]">
+      {/* Main Command Grid */}
+      <main className="grid min-h-0 flex-1 grid-cols-1 gap-3 p-2.5 sm:gap-3.5 sm:p-3.5 lg:grid-cols-12">
+        <section className="flex min-h-0 flex-col gap-3 sm:gap-3.5 lg:col-span-8">
+          <div className="relative h-[340px] sm:h-[420px] lg:h-auto lg:min-h-0 lg:flex-[1.35]">
             <CesiumGlobe
               flights={flights}
               hazards={hazards}
@@ -301,58 +308,52 @@ export default function CommandCenterPage() {
               onSelectFlight={setSelectedFlight}
             />
 
-            {/* Selected aircraft inspector */}
+            {/* Selected Aircraft Inspector */}
             {selectedFlight && (
-              <div className="absolute bottom-3 right-3 z-20 w-[248px] animate-slide-in rounded-xl border border-ember/25 bg-ink-950/90 p-3 shadow-panel backdrop-blur-md">
+              <div className="luxury-glass absolute bottom-3 right-3 z-20 w-[230px] animate-slide-in p-3.5 shadow-luxury sm:w-[270px]">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.18em] text-ember/80">
-                      <Plane className="h-3 w-3" /> selected
+                    <p className="eyebrow flex items-center gap-1.5 text-[10px] text-copper">
+                      <Plane className="h-3 w-3" /> Selected Flight
                     </p>
-                    <p className="mt-1 truncate font-display text-[15px] font-semibold text-white">
+                    <p className="mt-1 truncate font-serif text-xl font-medium text-ink-primary">
                       {(selectedFlight.callsign || selectedFlight.icao24).trim()}
                     </p>
-                    <p className="truncate font-mono text-[10px] text-slate-500">
-                      {selectedFlight.origin_country || "Unknown region"} ·{" "}
+                    <p className="truncate font-mono text-[11px] text-ink-muted">
+                      {selectedFlight.origin_country || "Unknown"} ·{" "}
                       {selectedFlight.icao24}
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => setSelectedFlight(null)}
-                    className="text-slate-500 transition hover:text-white"
+                    className="rounded-md p-1 text-ink-muted transition hover:bg-elevated hover:text-ink-primary"
                     title="Close"
                   >
-                    <X className="h-3.5 w-3.5" />
+                    <X className="h-4 w-4" />
                   </button>
                 </div>
 
-                <div className="mt-3 grid grid-cols-3 gap-2 border-t border-white/[0.07] pt-2.5">
+                <div className="mt-3 grid grid-cols-3 gap-2 border-t border-border-subtle pt-2.5">
                   <div>
-                    <p className="font-mono text-[8.5px] uppercase tracking-[0.14em] text-slate-600">
-                      alt
-                    </p>
-                    <p className="font-mono text-[11px] text-slate-200">
+                    <p className="eyebrow text-[9.5px] text-ink-muted">Alt</p>
+                    <p className="font-mono text-xs font-semibold text-ink-primary">
                       {selectedFlight.baro_altitude != null
-                        ? `${Math.round(selectedFlight.baro_altitude * FT_PER_M).toLocaleString()}`
+                        ? `${Math.round(selectedFlight.baro_altitude * FT_PER_M).toLocaleString()} ft`
                         : "—"}
                     </p>
                   </div>
                   <div>
-                    <p className="font-mono text-[8.5px] uppercase tracking-[0.14em] text-slate-600">
-                      kts
-                    </p>
-                    <p className="font-mono text-[11px] text-slate-200">
+                    <p className="eyebrow text-[9.5px] text-ink-muted">Spd</p>
+                    <p className="font-mono text-xs font-semibold text-ink-primary">
                       {selectedFlight.velocity != null
-                        ? Math.round(selectedFlight.velocity * KTS_PER_MS)
+                        ? `${Math.round(selectedFlight.velocity * KTS_PER_MS)} kt`
                         : "—"}
                     </p>
                   </div>
                   <div>
-                    <p className="font-mono text-[8.5px] uppercase tracking-[0.14em] text-slate-600">
-                      hdg
-                    </p>
-                    <p className="font-mono text-[11px] text-slate-200">
+                    <p className="eyebrow text-[9.5px] text-ink-muted">Hdg</p>
+                    <p className="font-mono text-xs font-semibold text-ink-primary">
                       {selectedFlight.true_track != null
                         ? `${Math.round(selectedFlight.true_track)}°`
                         : "—"}
@@ -363,7 +364,7 @@ export default function CommandCenterPage() {
             )}
           </div>
 
-          <div className="min-h-[340px] lg:min-h-0 lg:flex-1">
+          <div className="min-h-[380px] lg:min-h-0 lg:flex-1">
             <AnalyticsDashboard
               flights={flights}
               hazards={hazards}
@@ -375,7 +376,7 @@ export default function CommandCenterPage() {
           </div>
         </section>
 
-        <aside className="min-h-[560px] lg:col-span-4 lg:min-h-0">
+        <aside className="h-[540px] sm:h-[600px] lg:col-span-4 lg:h-auto lg:min-h-0">
           <ChatPanel
             provider={provider}
             onProviderChange={handleProviderChange}
@@ -387,62 +388,62 @@ export default function CommandCenterPage() {
         </aside>
       </main>
 
-      {/* API settings modal */}
+      {/* API Settings Modal */}
       {showKeyModal && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-ink-950/80 p-4 backdrop-blur-md">
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-4 backdrop-blur-md">
           <button
             type="button"
             aria-label="Close settings"
             onClick={() => setShowKeyModal(false)}
             className="absolute inset-0 cursor-default"
           />
-          <div className="relative z-10 w-full max-w-md animate-slide-in rounded-2xl border border-white/10 bg-ink-900 p-5 shadow-panel">
+          <div className="relative z-10 w-full max-w-md animate-slide-in rounded-2xl border border-border-strong bg-surface p-6 shadow-luxury">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="eyebrow text-jet/70">Session</p>
-                <h3 className="mt-1 font-display text-lg font-semibold tracking-tight text-white">
-                  Model access
+                <p className="eyebrow text-copper">Session Credentials</p>
+                <h3 className="mt-1 font-serif text-xl font-medium tracking-tight text-ink-primary">
+                  Model Access
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setShowKeyModal(false)}
-                className="rounded-lg border border-white/10 p-1.5 text-slate-400 transition hover:text-white"
+                className="rounded-lg border border-border-subtle p-1.5 text-ink-muted transition hover:text-ink-primary"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             <div className="mt-5">
-              <p className="font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-500">
-                Primary provider
+              <p className="eyebrow text-[10px] text-ink-muted">
+                Primary Provider
               </p>
-              <div className="mt-2 grid grid-cols-2 gap-2">
+              <div className="mt-2 grid grid-cols-2 gap-2.5">
                 {(
                   [
-                    { id: "gemini" as LLMProvider, label: "Gemini", note: "primary" },
-                    { id: "groq" as LLMProvider, label: "Groq", note: "fallback" },
+                    { id: "gemini" as LLMProvider, label: "Gemini", note: "Primary" },
+                    { id: "groq" as LLMProvider, label: "Groq", note: "Fallback" },
                   ]
                 ).map((option) => (
                   <button
                     key={option.id}
                     type="button"
                     onClick={() => handleProviderChange(option.id)}
-                    className={`rounded-xl border px-3 py-2.5 text-left transition ${
+                    className={`rounded-xl border px-3.5 py-2.5 text-left transition ${
                       provider === option.id
-                        ? "border-jet/50 bg-jet/[0.08]"
-                        : "border-white/10 bg-white/[0.02] hover:border-white/20"
+                        ? "border-copper bg-copper-soft"
+                        : "border-border-subtle bg-elevated/45 hover:border-border-strong"
                     }`}
                   >
                     <span className="flex items-center justify-between">
-                      <span className="text-[12.5px] font-medium text-white">
+                      <span className="text-sm font-semibold text-ink-primary">
                         {option.label}
                       </span>
                       {provider === option.id && (
-                        <Check className="h-3.5 w-3.5 text-jet" />
+                        <Check className="h-4 w-4 text-copper" />
                       )}
                     </span>
-                    <span className="mt-0.5 block font-mono text-[9px] uppercase tracking-[0.16em] text-slate-500">
+                    <span className="mt-0.5 block font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted">
                       {option.note}
                     </span>
                   </button>
@@ -451,49 +452,53 @@ export default function CommandCenterPage() {
             </div>
 
             <div className="mt-4">
-              <p className="font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-500">
-                {provider === "gemini" ? "Gemini" : "Groq"} API key
+              <p className="eyebrow text-[10px] text-ink-muted">
+                {provider === "gemini" ? "Gemini" : "Groq"} API Key
               </p>
               <div className="relative mt-2">
                 <input
                   type={showKey ? "text" : "password"}
                   value={apiKey}
                   onChange={(e) => handleApiKeyChange(e.target.value)}
-                  placeholder="Paste key — session only"
-                  className="w-full rounded-xl border border-white/10 bg-ink-950 px-3 py-2.5 pr-10 font-mono text-[11.5px] text-slate-100 placeholder:text-slate-600 focus:border-jet/50 focus:outline-none"
+                  placeholder="Paste key — browser session only"
+                  className="w-full rounded-xl border border-border-strong bg-elevated/60 px-3.5 py-2.5 pr-10 font-mono text-xs text-ink-primary placeholder:text-ink-muted focus:border-copper focus:outline-none"
                 />
                 <button
                   type="button"
                   onClick={() => setShowKey(!showKey)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 transition hover:text-slate-200"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-muted transition hover:text-ink-primary"
                   title={showKey ? "Hide key" : "Show key"}
                 >
-                  {showKey ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                  {showKey ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
                 </button>
               </div>
-              <p className="mt-2 flex items-start gap-1.5 font-mono text-[9.5px] leading-relaxed text-slate-600">
-                <ShieldCheck className="mt-0.5 h-3 w-3 shrink-0" />
-                Stored in this browser session only. Never written to disk or bundled.
+              <p className="mt-2 flex items-start gap-1.5 font-mono text-[10px] leading-relaxed text-ink-muted">
+                <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-500" />
+                Stored in this browser session only. Never written to disk.
               </p>
             </div>
 
-            <div className="mt-4 flex flex-wrap gap-2 border-t border-white/[0.07] pt-3">
+            <div className="mt-4 flex flex-wrap gap-3 border-t border-border-subtle pt-3">
               <a
                 href="https://aistudio.google.com/apikey"
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1 font-mono text-[10px] text-ice/80 transition hover:text-ice"
+                className="inline-flex items-center gap-1 font-mono text-[11px] text-copper transition hover:underline"
               >
-                Gemini key <ArrowUpRight className="h-3 w-3" />
+                Get Gemini key <ArrowUpRight className="h-3 w-3" />
               </a>
-              <span className="text-slate-700">·</span>
+              <span className="text-border-strong">·</span>
               <a
                 href="https://console.groq.com/keys"
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1 font-mono text-[10px] text-ice/80 transition hover:text-ice"
+                className="inline-flex items-center gap-1 font-mono text-[11px] text-gold transition hover:underline"
               >
-                Groq key <ArrowUpRight className="h-3 w-3" />
+                Get Groq key <ArrowUpRight className="h-3 w-3" />
               </a>
             </div>
 
@@ -502,7 +507,7 @@ export default function CommandCenterPage() {
                 <button
                   type="button"
                   onClick={() => handleApiKeyChange("")}
-                  className="rounded-lg border border-white/10 px-3 py-2 font-mono text-[10px] uppercase tracking-[0.14em] text-slate-300 transition hover:border-white/20 hover:text-white"
+                  className="rounded-lg border border-border-strong px-3.5 py-2 font-mono text-[10.5px] uppercase tracking-[0.12em] text-ink-secondary transition hover:text-ink-primary"
                 >
                   Clear
                 </button>
@@ -510,7 +515,7 @@ export default function CommandCenterPage() {
               <button
                 type="button"
                 onClick={() => setShowKeyModal(false)}
-                className="btn-primary !py-2 !text-xs"
+                className="btn-primary !py-2 !px-5 !text-xs"
               >
                 Done
               </button>

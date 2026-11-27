@@ -1,6 +1,7 @@
 import type { Config } from "tailwindcss";
 
 const config: Config = {
+  darkMode: "class",
   content: [
     "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
@@ -9,68 +10,81 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
+        canvas: "var(--bg-canvas)",
+        surface: "var(--bg-surface)",
+        elevated: "var(--bg-elevated)",
         ink: {
-          950: "#04060d",
-          900: "#070b14",
-          800: "#0a111e",
-          700: "#111a2b",
+          primary: "var(--text-primary)",
+          secondary: "var(--text-secondary)",
+          muted: "var(--text-muted)",
         },
-        line: "#1b2a40",
-        ice: "#7dd3fc",
-        jet: "#22d3ee",
-        ember: "#f5b84a",
-        agent: "#8b7cf6",
+        copper: {
+          DEFAULT: "var(--accent)",
+          hover: "var(--accent-hover)",
+          soft: "var(--accent-soft)",
+        },
+        gold: {
+          DEFAULT: "var(--gold)",
+          soft: "var(--gold-soft)",
+        },
+        border: {
+          subtle: "var(--border-subtle)",
+          strong: "var(--border-strong)",
+        },
       },
       fontFamily: {
-        sans: ["var(--font-inter)", "system-ui", "sans-serif"],
-        display: ["var(--font-sora)", "var(--font-inter)", "system-ui", "sans-serif"],
+        sans: ["var(--font-sans)", "system-ui", "sans-serif"],
+        serif: ["var(--font-serif)", "Georgia", "serif"],
         mono: [
-          "var(--font-jetbrains-mono)",
+          "var(--font-mono)",
           "ui-monospace",
           "SFMono-Regular",
           "monospace",
         ],
       },
       boxShadow: {
-        glow: "0 0 60px -20px rgba(34,211,238,0.45)",
-        panel: "0 24px 60px -32px rgba(2,6,16,0.9)",
+        luxury: "0 24px 60px -28px var(--shadow-color)",
+        card: "0 8px 30px -12px var(--shadow-color)",
+        glow: "0 0 50px -16px var(--accent-glow)",
       },
       keyframes: {
-        "radar-sweep": {
-          to: { transform: "rotate(360deg)" },
-        },
-        float: {
-          "0%, 100%": { transform: "translateY(0)" },
-          "50%": { transform: "translateY(-10px)" },
-        },
-        shimmer: {
-          to: { backgroundPosition: "200% center" },
-        },
         "fade-up": {
-          from: { opacity: "0", transform: "translateY(18px)" },
+          from: { opacity: "0", transform: "translateY(20px)" },
           to: { opacity: "1", transform: "translateY(0)" },
-        },
-        "pulse-ring": {
-          "0%": { transform: "scale(0.9)", opacity: "0.6" },
-          "70%": { transform: "scale(1.6)", opacity: "0" },
-          "100%": { transform: "scale(1.6)", opacity: "0" },
-        },
-        "dash-flow": {
-          to: { strokeDashoffset: "-240" },
         },
         "slide-in": {
           from: { opacity: "0", transform: "translateY(8px)" },
           to: { opacity: "1", transform: "translateY(0)" },
         },
+        shimmer: {
+          to: { backgroundPosition: "220% center" },
+        },
+        float: {
+          "0%, 100%": { transform: "translateY(0)" },
+          "50%": { transform: "translateY(-8px)" },
+        },
+        "flight-glide": {
+          "0%": { transform: "translateX(-6%) translateY(4px)", opacity: "0" },
+          "15%": { opacity: "1" },
+          "85%": { opacity: "1" },
+          "100%": { transform: "translateX(106%) translateY(-18px)", opacity: "0" },
+        },
+        "dash-flow": {
+          to: { strokeDashoffset: "-240" },
+        },
+        "pulse-soft": {
+          "0%, 100%": { opacity: "0.45", transform: "scale(1)" },
+          "50%": { opacity: "1", transform: "scale(1.15)" },
+        },
       },
       animation: {
-        radar: "radar-sweep 7s linear infinite",
-        float: "float 7s ease-in-out infinite",
+        "fade-up": "fade-up 0.85s cubic-bezier(0.16, 1, 0.3, 1) both",
+        "slide-in": "slide-in 0.32s cubic-bezier(0.16, 1, 0.3, 1) both",
         shimmer: "shimmer 8s linear infinite",
-        "fade-up": "fade-up 0.9s cubic-bezier(0.16, 1, 0.3, 1) both",
-        "pulse-ring": "pulse-ring 3s cubic-bezier(0.4, 0, 0.6, 1) infinite",
-        "dash-flow": "dash-flow 6s linear infinite",
-        "slide-in": "slide-in 0.35s ease-out both",
+        float: "float 6.5s ease-in-out infinite",
+        "flight-glide": "flight-glide 14s ease-in-out infinite",
+        "dash-flow": "dash-flow 8s linear infinite",
+        "pulse-soft": "pulse-soft 2.4s ease-in-out infinite",
       },
     },
   },

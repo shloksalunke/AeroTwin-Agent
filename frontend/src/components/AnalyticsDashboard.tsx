@@ -7,6 +7,7 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  Cell,
   Line,
   LineChart,
   ResponsiveContainer,
@@ -19,12 +20,13 @@ import {
 } from "recharts";
 import {
   Activity,
-  ArrowUpRight,
   CloudLightning,
   Gauge,
+  Layers,
   Plane,
   Sparkles,
   Table2,
+  X,
 } from "lucide-react";
 import type {
   ChartConfig,
@@ -42,31 +44,33 @@ interface AnalyticsDashboardProps {
   onClearChart?: () => void;
 }
 
-type Tab = "overview" | "profile" | "fleet";
+type Tab = "matrix" | "hazards" | "fleet";
 
 const FT_PER_M = 3.28084;
 const KTS_PER_MS = 1.94384;
+const FPM_PER_MS = 196.85;
 
-const PALETTE = ["#22d3ee", "#7dd3fc", "#8b7cf6", "#f5b84a", "#34d399", "#f87171"];
+// Warm luxury aviation palette (copper, gold, emerald, amber, rose)
+const PALETTE = ["#E07A47", "#D4AF63", "#10B981", "#F59E0B", "#E55B5B", "#9A7432"];
 
 const TOOLTIP_STYLE: React.CSSProperties = {
-  backgroundColor: "#070b14",
-  border: "1px solid rgba(255,255,255,0.1)",
-  borderRadius: 10,
-  fontSize: 11,
-  color: "#e8eef9",
-  fontFamily: "var(--font-jetbrains-mono), monospace",
-  boxShadow: "0 20px 40px -24px rgba(0,0,0,0.9)",
+  backgroundColor: "var(--bg-surface)",
+  border: "1px solid var(--border-strong)",
+  borderRadius: 12,
+  fontSize: 12,
+  color: "var(--text-primary)",
+  fontFamily: "var(--font-mono), monospace",
+  boxShadow: "0 16px 36px -18px var(--shadow-color)",
 };
 
-const AXIS_TICK = { fill: "#7f93ae", fontSize: 10 };
+const AXIS_TICK = { fill: "var(--text-muted)", fontSize: 11 };
 
 const ALT_BANDS = [
-  { label: "Ground", min: -1, max: 1 },
-  { label: "0–10k", min: 1, max: 10_000 },
-  { label: "10–20k", min: 10_000, max: 20_000 },
-  { label: "20–30k", min: 20_000, max: 30_000 },
-  { label: "30–40k", min: 30_000, max: 40_000 },
+  { label: "GND", min: -1, max: 1 },
+  { label: "0-10k", min: 1, max: 10_000 },
+  { label: "10-20k", min: 10_000, max: 20_000 },
+  { label: "20-30k", min: 20_000, max: 30_000 },
+  { label: "30-40k", min: 30_000, max: 40_000 },
   { label: "40k+", min: 40_000, max: Infinity },
 ];
 
@@ -83,68 +87,50 @@ function toKts(v: number | null | undefined): number | null {
 }
 
 function pretty(raw?: string): string {
-  if (!raw) return "Generated chart";
+  if (!raw) return "Generated Visualization";
   return raw.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-function Stat({
+function KpiCard({
   icon: Icon,
   label,
   value,
-  hint,
-  tone = "jet",
+  sub,
+  tone = "copper",
 }: {
   icon: React.ElementType;
   label: string;
   value: string;
-  hint?: string;
-  tone?: "jet" | "ember" | "agent" | "emerald";
+  sub?: string;
+  tone?: "copper" | "gold" | "emerald" | "rose";
 }) {
   const toneClass = {
-    jet: "text-jet",
-    ember: "text-ember",
-    agent: "text-agent",
-    emerald: "text-emerald-400",
+    copper: "text-copper bg-copper-soft border-copper/25",
+    gold: "text-gold bg-gold-soft border-gold/25",
+    emerald: "text-emerald-500 bg-emerald-500/10 border-emerald-500/25",
+    rose: "text-rose-500 bg-rose-500/10 border-rose-500/25",
   }[tone];
 
   return (
-    <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-2.5">
+    <div className="flex flex-col justify-between rounded-xl border border-border-subtle bg-elevated/45 px-3.5 py-3 transition hover:border-border-strong">
       <div className="flex items-center justify-between gap-2">
-        <p className="font-mono text-[8.5px] uppercase tracking-[0.18em] text-slate-500">
-          {label}
-        </p>
-        <Icon className={`h-3.5 w-3.5 ${toneClass}`} strokeWidth={1.8} />
+        <span className="eyebrow text-[10.5px] text-ink-muted">{label}</span>
+        <span
+          className={`flex h-7 w-7 items-center justify-center rounded-lg border ${toneClass}`}
+        >
+          <Icon className="h-4 w-4" strokeWidth={1.8} />
+        </span>
       </div>
-      <p className="mt-1.5 font-display text-[19px] font-semibold leading-none tracking-tight text-white">
-        {value}
-      </p>
-      {hint && (
-        <p className="mt-1 font-mono text-[9px] text-slate-500">{hint}</p>
-      )}
-    </div>
-  );
-}
-
-function ChartFrame({
-  title,
-  meta,
-  children,
-}: {
-  title: string;
-  meta?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="flex min-h-[160px] min-w-0 flex-col rounded-xl border border-white/[0.06] bg-white/[0.015] p-3">
-      <div className="mb-1 flex items-baseline justify-between gap-2">
-        <p className="truncate text-[11.5px] font-medium text-slate-200">{title}</p>
-        {meta && (
-          <span className="shrink-0 font-mono text-[9px] uppercase tracking-[0.14em] text-slate-600">
-            {meta}
+      <div className="mt-2 flex items-baseline justify-between gap-2">
+        <p className="font-serif text-2xl font-semibold leading-none tracking-tight text-ink-primary">
+          {value}
+        </p>
+        {sub && (
+          <span className="truncate font-mono text-[11px] text-ink-muted">
+            {sub}
           </span>
         )}
       </div>
-      <div className="min-h-0 flex-1">{children}</div>
     </div>
   );
 }
@@ -175,63 +161,68 @@ function AiChart({ config }: { config: ChartConfig }) {
   return (
     <ResponsiveContainer width="100%" height="100%">
       {type === "line" ? (
-        <LineChart data={config.data} margin={{ top: 8, right: 14, left: -18, bottom: 0 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="#16233a" vertical={false} />
-          <XAxis dataKey={xKey} tick={AXIS_TICK} stroke="#1b2a40" />
-          <YAxis tick={AXIS_TICK} stroke="#1b2a40" />
-          <Tooltip contentStyle={TOOLTIP_STYLE} cursor={{ stroke: "#2b3f5c" }} />
-          {keys.map((key, i) => (
+        <LineChart data={config.data} margin={{ top: 10, right: 16, left: -16, bottom: 0 }}>
+          <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" vertical={false} />
+          <XAxis dataKey={xKey} tick={AXIS_TICK} stroke="var(--border-subtle)" />
+          <YAxis tick={AXIS_TICK} stroke="var(--border-subtle)" />
+          <Tooltip contentStyle={TOOLTIP_STYLE} />
+          {keys.map((k, i) => (
             <Line
-              key={key}
+              key={k}
               type="monotone"
-              dataKey={key}
-              stroke={colorFor(key, i)}
-              strokeWidth={2}
-              dot={false}
-              activeDot={{ r: 4 }}
+              dataKey={k}
+              stroke={colorFor(k, i)}
+              strokeWidth={2.2}
+              dot={{ r: 3, fill: colorFor(k, i) }}
             />
           ))}
         </LineChart>
       ) : type === "area" ? (
-        <AreaChart data={config.data} margin={{ top: 8, right: 14, left: -18, bottom: 0 }}>
-          <defs>
-            <linearGradient id="aiArea" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#22d3ee" stopOpacity={0.35} />
-              <stop offset="100%" stopColor="#22d3ee" stopOpacity={0} />
-            </linearGradient>
-          </defs>
-          <CartesianGrid strokeDasharray="3 3" stroke="#16233a" vertical={false} />
-          <XAxis dataKey={xKey} tick={AXIS_TICK} stroke="#1b2a40" />
-          <YAxis tick={AXIS_TICK} stroke="#1b2a40" />
-          <Tooltip contentStyle={TOOLTIP_STYLE} cursor={{ stroke: "#2b3f5c" }} />
-          {keys.map((key, i) => (
+        <AreaChart data={config.data} margin={{ top: 10, right: 16, left: -16, bottom: 0 }}>
+          <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" vertical={false} />
+          <XAxis dataKey={xKey} tick={AXIS_TICK} stroke="var(--border-subtle)" />
+          <YAxis tick={AXIS_TICK} stroke="var(--border-subtle)" />
+          <Tooltip contentStyle={TOOLTIP_STYLE} />
+          {keys.map((k, i) => (
             <Area
-              key={key}
+              key={k}
               type="monotone"
-              dataKey={key}
-              stroke={colorFor(key, i)}
-              fill="url(#aiArea)"
+              dataKey={k}
+              stroke={colorFor(k, i)}
+              fill={colorFor(k, i)}
+              fillOpacity={0.18}
               strokeWidth={2}
             />
           ))}
         </AreaChart>
       ) : type === "scatter" ? (
-        <ScatterChart margin={{ top: 8, right: 14, left: -18, bottom: 0 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="#16233a" />
-          <XAxis type="number" dataKey="x" tick={AXIS_TICK} stroke="#1b2a40" />
-          <YAxis type="number" dataKey="y" tick={AXIS_TICK} stroke="#1b2a40" />
-          <ZAxis range={[50, 160]} />
-          <Tooltip contentStyle={TOOLTIP_STYLE} cursor={{ strokeDasharray: "3 3" }} />
-          <Scatter data={config.data} fill="#22d3ee" fillOpacity={0.65} />
+        <ScatterChart margin={{ top: 10, right: 16, left: -16, bottom: 0 }}>
+          <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" />
+          <XAxis dataKey={xKey} name={xKey} tick={AXIS_TICK} stroke="var(--border-subtle)" />
+          <YAxis
+            dataKey={keys[0]}
+            name={keys[0]}
+            tick={AXIS_TICK}
+            stroke="var(--border-subtle)"
+          />
+          <ZAxis range={[45, 160]} />
+          <Tooltip contentStyle={TOOLTIP_STYLE} />
+          <Scatter data={config.data} fill={colorFor(keys[0], 0)} />
         </ScatterChart>
       ) : (
-        <BarChart data={config.data} margin={{ top: 8, right: 14, left: -18, bottom: 0 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="#16233a" vertical={false} />
-          <XAxis dataKey={xKey} tick={AXIS_TICK} stroke="#1b2a40" interval={0} />
-          <YAxis tick={AXIS_TICK} stroke="#1b2a40" />
-          <Tooltip contentStyle={TOOLTIP_STYLE} cursor={{ fill: "rgba(255,255,255,0.03)" }} />
-          {keys.map((key, i) => (
-            <Bar key={key} dataKey={key} fill={colorFor(key, i)} radius={[4, 4, 0, 0]} />
+        <BarChart data={config.data} margin={{ top: 10, right: 16, left: -16, bottom: 0 }}>
+          <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" vertical={false} />
+          <XAxis dataKey={xKey} tick={AXIS_TICK} stroke="var(--border-subtle)" />
+          <YAxis tick={AXIS_TICK} stroke="var(--border-subtle)" />
+          <Tooltip contentStyle={TOOLTIP_STYLE} />
+          {keys.map((k, i) => (
+            <Bar
+              key={k}
+              dataKey={k}
+              fill={colorFor(k, i)}
+              radius={[6, 6, 0, 0]}
+              maxBarSize={42}
+            />
           ))}
         </BarChart>
       )}
@@ -242,404 +233,400 @@ function AiChart({ config }: { config: ChartConfig }) {
 export default function AnalyticsDashboard({
   flights,
   hazards,
-  health,
   chartConfig,
   lastSync,
   onClearChart,
 }: AnalyticsDashboardProps) {
-  const [tab, setTab] = useState<Tab>("overview");
+  const [tab, setTab] = useState<Tab>("matrix");
 
-  const airborne = useMemo(
-    () => flights.filter((f) => !f.on_ground),
-    [flights]
-  );
-
-  const avgAltitude = useMemo(() => {
+  const stats = useMemo(() => {
+    const airborne = flights.filter((f) => !f.on_ground);
     const alts = airborne
       .map((f) => toFt(f.baro_altitude))
-      .filter((v): v is number => v != null && v > 0);
-    if (!alts.length) return null;
-    return Math.round(alts.reduce((a, b) => a + b, 0) / alts.length);
-  }, [airborne]);
+      .filter((v): v is number => v !== null && v > 0);
+    const speeds = airborne
+      .map((f) => toKts(f.velocity))
+      .filter((v): v is number => v !== null && v > 0);
 
-  const severeCount = useMemo(
-    () => hazards.filter((h) => h.severity?.toUpperCase() === "SEV").length,
-    [hazards]
-  );
+    const avgAltFt = alts.length
+      ? Math.round(alts.reduce((a, b) => a + b, 0) / alts.length)
+      : 0;
+    const avgSpdKts = speeds.length
+      ? Math.round(speeds.reduce((a, b) => a + b, 0) / speeds.length)
+      : 0;
+    const severeCount = hazards.filter(
+      (h) => (h.severity || "").toUpperCase() === "SEV"
+    ).length;
 
-  const regionData = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const f of flights) {
-      const key = f.origin_country || "Unknown";
-      counts.set(key, (counts.get(key) ?? 0) + 1);
-    }
-    const sorted = Array.from(counts.entries())
-      .map(([name, count]) => ({ name, count }))
-      .sort((a, b) => b.count - a.count);
-    const top = sorted.slice(0, 6);
-    const rest = sorted.slice(6).reduce((sum, row) => sum + row.count, 0);
-    return rest > 0 ? [...top, { name: "Other", count: rest }] : top;
+    return {
+      total: flights.length,
+      airborne: airborne.length,
+      ground: flights.length - airborne.length,
+      avgAltFt,
+      avgSpdKts,
+      hazardCount: hazards.length,
+      severeCount,
+    };
+  }, [flights, hazards]);
+
+  const altitudeData = useMemo(() => {
+    return ALT_BANDS.map((band) => {
+      const count = flights.filter((f) => {
+        if (band.label === "GND") return f.on_ground;
+        if (f.on_ground) return false;
+        const ft = toFt(f.baro_altitude) ?? 0;
+        return ft >= band.min && ft < band.max;
+      }).length;
+      return { band: band.label, flights: count };
+    });
   }, [flights]);
 
-  const altitudeData = useMemo(
-    () =>
-      ALT_BANDS.map((band) => ({
-        band: band.label,
-        aircraft: airborne.filter((f) => {
-          const alt = toFt(f.baro_altitude) ?? 0;
-          return alt >= band.min && alt < band.max;
-        }).length,
-      })),
-    [airborne]
-  );
+  const topCorridors = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const f of flights) {
+      const c = (f.origin_country || "Unknown").trim();
+      counts.set(c, (counts.get(c) ?? 0) + 1);
+    }
+    const sorted = Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 6);
+    const max = sorted[0]?.[1] || 1;
+    return sorted.map(([country, count]) => ({
+      country,
+      count,
+      pct: Math.round((count / max) * 100),
+    }));
+  }, [flights]);
 
-  const scatterData = useMemo(
-    () =>
-      airborne
-        .map((f) => ({
-          speed: toKts(f.velocity),
-          alt: toFt(f.baro_altitude),
-          callsign: (f.callsign || f.icao24).trim(),
-        }))
-        .filter(
-          (d): d is { speed: number; alt: number; callsign: string } =>
-            d.speed != null && d.alt != null && d.alt > 0
-        )
-        .slice(0, 500),
-    [airborne]
-  );
-
-  const severityRows = useMemo(() => {
-    const bucket = (code: string) =>
-      hazards.filter((h) => h.severity?.toUpperCase() === code).length;
-    return [
-      { label: "Severe", count: bucket("SEV"), color: "#f87171" },
-      { label: "Moderate", count: bucket("MOD"), color: "#f5b84a" },
-      { label: "Light", count: bucket("LGT"), color: "#22d3ee" },
-    ];
+  const hazardBreakdown = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const h of hazards) {
+      const key = `${h.hazard_type || "WX"} (${(h.severity || "MOD").toUpperCase()})`;
+      map.set(key, (map.get(key) ?? 0) + 1);
+    }
+    return Array.from(map.entries()).map(([name, count]) => ({ name, count }));
   }, [hazards]);
 
-  const maxSeverity = Math.max(1, ...severityRows.map((r) => r.count));
-  const etlLastRun = health?.etl?.last_run
-    ? new Date(health.etl.last_run).toLocaleTimeString([], {
-        hour: "2-digit",
-        minute: "2-digit",
-      })
-    : null;
-
-  const tabs: { id: Tab; label: string; icon: React.ElementType }[] = [
-    { id: "overview", label: "Overview", icon: Activity },
-    { id: "profile", label: "Profile", icon: Gauge },
-    { id: "fleet", label: "Fleet", icon: Table2 },
-  ];
+  const sortedFleet = useMemo(() => {
+    return [...flights]
+      .sort((a, b) => (b.baro_altitude ?? 0) - (a.baro_altitude ?? 0))
+      .slice(0, 40);
+  }, [flights]);
 
   return (
-    <div className="flex h-full min-h-0 flex-col rounded-2xl border border-white/[0.07] bg-ink-900/60 p-3.5 backdrop-blur-sm">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="luxury-panel flex h-full flex-col overflow-hidden">
+      {/* Header & Tabs */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle px-4 py-2.5">
         <div className="flex items-center gap-2">
-          <Activity className="h-4 w-4 text-jet" strokeWidth={1.8} />
-          <h2 className="font-display text-[13px] font-semibold tracking-tight text-white">
-            Airspace analytics
-          </h2>
-          <span className="hidden font-mono text-[9px] uppercase tracking-[0.16em] text-slate-600 sm:inline">
-            {lastSync ? `sync ${lastSync}` : etlLastRun ? `etl ${etlLastRun}` : "standby"}
+          <Layers className="h-4 w-4 text-copper" strokeWidth={1.8} />
+          <span className="font-serif text-[17px] font-medium text-ink-primary">
+            Telemetry Matrix
           </span>
+          {lastSync && (
+            <span className="hidden font-mono text-[11px] text-ink-muted sm:inline">
+              · {lastSync}
+            </span>
+          )}
         </div>
 
-        <div className="flex items-center gap-1 rounded-lg border border-white/[0.07] bg-white/[0.02] p-0.5">
-          {tabs.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setTab(t.id)}
-              className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 font-mono text-[9.5px] uppercase tracking-[0.14em] transition ${
-                tab === t.id
-                  ? "bg-jet/15 text-jet"
-                  : "text-slate-500 hover:text-slate-300"
-              }`}
-            >
-              <t.icon className="h-3 w-3" />
-              {t.label}
-            </button>
-          ))}
+        <div className="flex items-center gap-1 rounded-xl border border-border-subtle bg-elevated/60 p-0.5">
+          {!chartConfig &&
+            (
+              [
+                { id: "matrix" as Tab, label: "Matrix", icon: Activity },
+                { id: "hazards" as Tab, label: "Hazards", icon: CloudLightning },
+                { id: "fleet" as Tab, label: "Fleet", icon: Table2 },
+              ] as const
+            ).map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTab(item.id)}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.1em] transition ${
+                  tab === item.id
+                    ? "bg-surface text-copper shadow-sm"
+                    : "text-ink-muted hover:text-ink-primary"
+                }`}
+              >
+                <item.icon className="h-3.5 w-3.5" />
+                <span>{item.label}</span>
+              </button>
+            ))}
+
+          {chartConfig && (
+            <div className="flex items-center gap-2 px-2 py-0.5">
+              <span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-medium uppercase tracking-[0.12em] text-copper">
+                <Sparkles className="h-3 w-3" />
+                {pretty(chartConfig.title || chartConfig.chartConfig?.metric)}
+              </span>
+              {onClearChart && (
+                <button
+                  type="button"
+                  onClick={onClearChart}
+                  className="inline-flex items-center gap-1 rounded-md border border-border-strong bg-surface px-2 py-0.5 font-mono text-[10px] text-ink-secondary transition hover:border-copper hover:text-copper"
+                >
+                  <X className="h-3 w-3" />
+                  Matrix
+                </button>
+              )}
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Overview */}
-      {tab === "overview" && (
-        <div className="flex min-h-0 flex-1 flex-col gap-2.5 pt-3">
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-            <Stat
-              icon={Plane}
-              label="Aircraft"
-              value={flights.length.toLocaleString()}
-              hint={`${airborne.length} airborne`}
-            />
-            <Stat
-              icon={Gauge}
-              label="Avg altitude"
-              value={avgAltitude != null ? `${avgAltitude.toLocaleString()} ft` : "—"}
-              hint="airborne mean"
-              tone="emerald"
-            />
-            <Stat
-              icon={CloudLightning}
-              label="SIGMETs"
-              value={String(hazards.length)}
-              hint={`${severeCount} severe`}
-              tone="ember"
-            />
-            <Stat
-              icon={ArrowUpRight}
-              label="Top region"
-              value={regionData[0]?.name ?? "—"}
-              hint={regionData[0] ? `${regionData[0].count} aircraft` : "no contacts"}
-              tone="agent"
-            />
-          </div>
+      {/* KPI Matrix Strip */}
+      <div className="grid grid-cols-2 gap-2.5 border-b border-border-subtle px-4 py-2.5 sm:grid-cols-4">
+        <KpiCard
+          icon={Plane}
+          label="Airborne"
+          value={stats.airborne.toLocaleString()}
+          sub={`${stats.ground} gnd`}
+          tone="copper"
+        />
+        <KpiCard
+          icon={Activity}
+          label="Mean Cruise"
+          value={stats.avgAltFt ? `FL${Math.round(stats.avgAltFt / 100)}` : "—"}
+          sub={stats.avgAltFt ? `${stats.avgAltFt.toLocaleString()} ft` : undefined}
+          tone="gold"
+        />
+        <KpiCard
+          icon={Gauge}
+          label="Mean Speed"
+          value={stats.avgSpdKts ? `${stats.avgSpdKts} kts` : "—"}
+          sub="groundspeed"
+          tone="emerald"
+        />
+        <KpiCard
+          icon={CloudLightning}
+          label="SIGMETs"
+          value={stats.hazardCount.toString()}
+          sub={stats.severeCount ? `${stats.severeCount} severe` : "nominal"}
+          tone={stats.severeCount > 0 ? "rose" : "gold"}
+        />
+      </div>
 
-          <div className="grid min-h-0 flex-1 gap-2.5 lg:grid-cols-[1.4fr_1fr]">
-            {chartConfig ? (
-              <ChartFrame
-                title={chartConfig.title || pretty(chartConfig.chartConfig?.metric)}
-                meta="agent chart"
-              >
-                <div className="relative h-full min-h-[130px]">
-                  <AiChart config={chartConfig} />
-                  {onClearChart && (
-                    <button
-                      type="button"
-                      onClick={onClearChart}
-                      className="absolute -top-0.5 right-0 rounded border border-white/10 px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.12em] text-slate-500 transition hover:border-white/25 hover:text-slate-200"
-                    >
-                      reset
-                    </button>
-                  )}
-                </div>
-              </ChartFrame>
-            ) : (
-              <ChartFrame title="Traffic by region" meta={`${flights.length} contacts`}>
+      {/* Main Content Area */}
+      <div className="min-h-0 flex-1 overflow-y-auto p-4">
+        {chartConfig ? (
+          <div className="flex h-full min-h-[190px] flex-col rounded-xl border border-border-subtle bg-elevated/25 p-3">
+            <AiChart config={chartConfig} />
+          </div>
+        ) : tab === "matrix" ? (
+          <div className="grid h-full min-h-[185px] grid-cols-1 gap-3.5 md:grid-cols-12">
+            {/* Altitude Distribution */}
+            <div className="flex min-h-[185px] flex-col rounded-xl border border-border-subtle bg-elevated/30 p-3.5 md:col-span-7">
+              <div className="mb-2 flex items-center justify-between">
+                <p className="text-[13px] font-semibold text-ink-primary">
+                  Altitude Band Matrix
+                </p>
+                <span className="eyebrow text-[10px] text-ink-muted">
+                  Flight count
+                </span>
+              </div>
+              <div className="min-h-0 flex-1">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart
-                    data={regionData}
-                    layout="vertical"
-                    margin={{ top: 4, right: 16, left: 0, bottom: 0 }}
-                    barCategoryGap={8}
+                    data={altitudeData}
+                    margin={{ top: 6, right: 8, left: -20, bottom: 0 }}
                   >
-                    <defs>
-                      <linearGradient id="regionFill" x1="0" y1="0" x2="1" y2="0">
-                        <stop offset="0%" stopColor="#22d3ee" stopOpacity={0.3} />
-                        <stop offset="100%" stopColor="#7dd3fc" stopOpacity={0.95} />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid horizontal={false} stroke="#16233a" />
-                    <XAxis type="number" hide />
-                    <YAxis
-                      type="category"
-                      dataKey="name"
-                      width={82}
-                      tick={{ fill: "#8fa3bf", fontSize: 9.5 }}
-                      axisLine={false}
-                      tickLine={false}
+                    <CartesianGrid
+                      strokeDasharray="3 3"
+                      stroke="var(--border-subtle)"
+                      vertical={false}
                     />
-                    <Tooltip
-                      contentStyle={TOOLTIP_STYLE}
-                      cursor={{ fill: "rgba(255,255,255,0.03)" }}
+                    <XAxis
+                      dataKey="band"
+                      tick={AXIS_TICK}
+                      stroke="var(--border-subtle)"
                     />
-                    <Bar dataKey="count" fill="url(#regionFill)" radius={[0, 4, 4, 0]} barSize={9} />
+                    <YAxis tick={AXIS_TICK} stroke="var(--border-subtle)" />
+                    <Tooltip contentStyle={TOOLTIP_STYLE} />
+                    <Bar dataKey="flights" radius={[6, 6, 0, 0]} maxBarSize={36}>
+                      {altitudeData.map((_, idx) => (
+                        <Cell
+                          key={idx}
+                          fill={idx >= 4 ? "#E07A47" : idx >= 2 ? "#D4AF63" : "#9A7432"}
+                        />
+                      ))}
+                    </Bar>
                   </BarChart>
                 </ResponsiveContainer>
-              </ChartFrame>
-            )}
+              </div>
+            </div>
 
-            <ChartFrame title="Hazard severity" meta={`${hazards.length} active`}>
-              <div className="flex h-full flex-col justify-center gap-3 px-0.5">
-                {severityRows.map((row) => (
-                  <div key={row.label}>
-                    <div className="flex items-baseline justify-between">
-                      <span className="font-mono text-[9.5px] uppercase tracking-[0.14em] text-slate-500">
-                        {row.label}
-                      </span>
-                      <span className="font-mono text-[11px] text-slate-200">
-                        {row.count}
-                      </span>
-                    </div>
-                    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/[0.05]">
-                      <div
-                        className="h-full rounded-full transition-all duration-500"
-                        style={{
-                          width: `${Math.max(4, (row.count / maxSeverity) * 100)}%`,
-                          backgroundColor: row.color,
-                          opacity: row.count === 0 ? 0.25 : 1,
-                        }}
-                      />
-                    </div>
-                  </div>
-                ))}
-                {hazards.length === 0 && (
-                  <p className="text-center font-mono text-[9.5px] uppercase tracking-[0.14em] text-slate-600">
-                    no active sigmets
+            {/* Top Origin Corridors */}
+            <div className="flex min-h-[185px] flex-col justify-between rounded-xl border border-border-subtle bg-elevated/30 p-3.5 md:col-span-5">
+              <div className="mb-2.5 flex items-center justify-between">
+                <p className="text-[13px] font-semibold text-ink-primary">
+                  Top Airspace Corridors
+                </p>
+                <span className="eyebrow text-[10px] text-ink-muted">
+                  By registry
+                </span>
+              </div>
+              <div className="space-y-2.5 overflow-y-auto pr-1">
+                {topCorridors.length === 0 ? (
+                  <p className="py-8 text-center font-mono text-xs text-ink-muted">
+                    Awaiting telemetry…
                   </p>
+                ) : (
+                  topCorridors.map((c) => (
+                    <div key={c.country} className="space-y-1">
+                      <div className="flex items-center justify-between text-[13px]">
+                        <span className="truncate font-medium text-ink-secondary">
+                          {c.country}
+                        </span>
+                        <span className="font-mono text-xs font-semibold text-ink-primary">
+                          {c.count}
+                        </span>
+                      </div>
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-border-subtle">
+                        <div
+                          className="h-full rounded-full bg-gradient-to-r from-copper to-gold transition-all duration-500"
+                          style={{ width: `${c.pct}%` }}
+                        />
+                      </div>
+                    </div>
+                  ))
                 )}
               </div>
-            </ChartFrame>
+            </div>
           </div>
-        </div>
-      )}
+        ) : tab === "hazards" ? (
+          <div className="grid h-full min-h-[185px] grid-cols-1 gap-3.5 md:grid-cols-12">
+            <div className="flex min-h-[170px] flex-col rounded-xl border border-border-subtle bg-elevated/30 p-3 md:col-span-5">
+              <p className="mb-2 text-xs font-semibold text-ink-primary">
+                Hazard Severity Split
+              </p>
+              <div className="min-h-0 flex-1">
+                {hazardBreakdown.length === 0 ? (
+                  <p className="py-10 text-center font-mono text-xs text-ink-muted">
+                    No active SIGMETs
+                  </p>
+                ) : (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart
+                      data={hazardBreakdown}
+                      margin={{ top: 6, right: 8, left: -20, bottom: 0 }}
+                    >
+                      <CartesianGrid
+                        strokeDasharray="3 3"
+                        stroke="var(--border-subtle)"
+                        vertical={false}
+                      />
+                      <XAxis
+                        dataKey="name"
+                        tick={AXIS_TICK}
+                        stroke="var(--border-subtle)"
+                      />
+                      <YAxis tick={AXIS_TICK} stroke="var(--border-subtle)" />
+                      <Tooltip contentStyle={TOOLTIP_STYLE} />
+                      <Bar
+                        dataKey="count"
+                        fill="#E55B5B"
+                        radius={[6, 6, 0, 0]}
+                        maxBarSize={36}
+                      />
+                    </BarChart>
+                  </ResponsiveContainer>
+                )}
+              </div>
+            </div>
 
-      {/* Profile */}
-      {tab === "profile" && (
-        <div className="grid min-h-0 flex-1 gap-2.5 pt-3 lg:grid-cols-2">
-          <ChartFrame title="Altitude vs ground speed" meta={`${scatterData.length} aircraft`}>
-            <ResponsiveContainer width="100%" height="100%">
-              <ScatterChart margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#16233a" />
-                <XAxis
-                  type="number"
-                  dataKey="speed"
-                  name="Speed"
-                  unit=" kt"
-                  domain={[0, 620]}
-                  tick={AXIS_TICK}
-                  stroke="#1b2a40"
-                />
-                <YAxis
-                  type="number"
-                  dataKey="alt"
-                  name="Altitude"
-                  unit=" ft"
-                  tick={AXIS_TICK}
-                  stroke="#1b2a40"
-                />
-                <ZAxis range={[26, 90]} />
-                <Tooltip
-                  cursor={{ strokeDasharray: "3 3", stroke: "#2b3f5c" }}
-                  contentStyle={TOOLTIP_STYLE}
-                  content={({ active, payload }) => {
-                    if (!active || !payload || !payload.length) return null;
-                    const point = payload[0].payload as {
-                      callsign: string;
-                      speed: number;
-                      alt: number;
-                    };
-                    return (
-                      <div style={TOOLTIP_STYLE} className="px-2.5 py-2">
-                        <p className="text-ice">{point.callsign}</p>
-                        <p>
-                          {point.alt.toLocaleString()} ft · {point.speed} kt
-                        </p>
-                      </div>
-                    );
-                  }}
-                />
-                <Scatter data={scatterData} fill="#22d3ee" fillOpacity={0.5} />
-              </ScatterChart>
-            </ResponsiveContainer>
-          </ChartFrame>
-
-          <ChartFrame title="Altitude distribution" meta="airborne">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart
-                data={altitudeData}
-                margin={{ top: 8, right: 12, left: -18, bottom: 0 }}
-              >
-                <defs>
-                  <linearGradient id="altFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#f5b84a" stopOpacity={0.4} />
-                    <stop offset="100%" stopColor="#f5b84a" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#16233a" vertical={false} />
-                <XAxis dataKey="band" tick={AXIS_TICK} stroke="#1b2a40" />
-                <YAxis tick={AXIS_TICK} stroke="#1b2a40" />
-                <Tooltip contentStyle={TOOLTIP_STYLE} cursor={{ stroke: "#2b3f5c" }} />
-                <Area
-                  type="monotone"
-                  dataKey="aircraft"
-                  stroke="#f5b84a"
-                  strokeWidth={2}
-                  fill="url(#altFill)"
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          </ChartFrame>
-        </div>
-      )}
-
-      {/* Fleet */}
-      {tab === "fleet" && (
-        <div className="min-h-0 flex-1 overflow-auto rounded-xl border border-white/[0.06] pt-0.5">
-          <table className="w-full min-w-[540px] border-collapse text-left">
-            <thead className="sticky top-0 z-10 bg-ink-900/95 backdrop-blur">
-              <tr className="font-mono text-[8.5px] uppercase tracking-[0.16em] text-slate-500">
-                <th className="px-3 py-2 font-normal">Callsign</th>
-                <th className="px-3 py-2 font-normal">Region</th>
-                <th className="px-3 py-2 text-right font-normal">Alt ft</th>
-                <th className="px-3 py-2 text-right font-normal">Kts</th>
-                <th className="px-3 py-2 text-right font-normal">Hdg</th>
-                <th className="px-3 py-2 text-right font-normal">State</th>
-              </tr>
-            </thead>
-            <tbody>
-              {flights.slice(0, 60).map((f) => (
-                <tr
-                  key={f.icao24}
-                  className="border-t border-white/[0.04] transition hover:bg-white/[0.025]"
-                >
-                  <td className="px-3 py-1.5 font-mono text-[10.5px] text-ice">
-                    {(f.callsign || f.icao24).trim()}
-                  </td>
-                  <td className="max-w-[140px] truncate px-3 py-1.5 text-[11px] text-slate-400">
-                    {f.origin_country || "Unknown"}
-                  </td>
-                  <td className="px-3 py-1.5 text-right font-mono text-[10.5px] text-slate-200">
-                    {toFt(f.baro_altitude)?.toLocaleString() ?? "—"}
-                  </td>
-                  <td className="px-3 py-1.5 text-right font-mono text-[10.5px] text-slate-200">
-                    {toKts(f.velocity) ?? "—"}
-                  </td>
-                  <td className="px-3 py-1.5 text-right font-mono text-[10.5px] text-slate-400">
-                    {f.true_track != null ? `${Math.round(f.true_track)}°` : "—"}
-                  </td>
-                  <td className="px-3 py-1.5 text-right">
+            <div className="flex flex-col gap-2 overflow-y-auto md:col-span-7">
+              {hazards.slice(0, 12).map((h) => {
+                const isSev = (h.severity || "").toUpperCase() === "SEV";
+                return (
+                  <div
+                    key={h.hazard_id}
+                    className="flex items-center justify-between gap-3 rounded-xl border border-border-subtle bg-elevated/35 px-3 py-2"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate font-mono text-xs font-semibold text-ink-primary">
+                        {h.hazard_id} · {h.hazard_type}
+                      </p>
+                      <p className="truncate font-mono text-[10.5px] text-ink-muted">
+                        FL{Math.round((h.min_alt_ft ?? 0) / 100)}–FL
+                        {Math.round((h.max_alt_ft ?? 45000) / 100)}
+                      </p>
+                    </div>
                     <span
-                      className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 font-mono text-[8.5px] uppercase tracking-[0.12em] ${
-                        f.on_ground
-                          ? "bg-white/[0.05] text-slate-500"
-                          : "bg-emerald-400/10 text-emerald-300"
+                      className={`shrink-0 rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${
+                        isSev
+                          ? "border-rose-500/30 bg-rose-500/10 text-rose-500"
+                          : "border-gold/30 bg-gold-soft text-gold"
                       }`}
                     >
-                      <span
-                        className={`h-1 w-1 rounded-full ${
-                          f.on_ground ? "bg-slate-500" : "bg-emerald-400"
-                        }`}
-                      />
-                      {f.on_ground ? "gnd" : "air"}
+                      {h.severity || "MOD"}
                     </span>
-                  </td>
-                </tr>
-              ))}
-              {flights.length === 0 && (
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ) : (
+          <div className="h-full overflow-auto rounded-xl border border-border-subtle">
+            <table className="w-full text-left">
+              <thead className="sticky top-0 border-b border-border-subtle bg-elevated/90 backdrop-blur">
                 <tr>
-                  <td colSpan={6} className="px-3 py-10 text-center">
-                    <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-slate-600">
-                      no telemetry — trigger a sync
-                    </p>
-                  </td>
+                  <th className="px-3 py-2 eyebrow text-[9.5px] text-ink-muted">
+                    Callsign
+                  </th>
+                  <th className="px-3 py-2 eyebrow text-[9.5px] text-ink-muted">
+                    Origin
+                  </th>
+                  <th className="px-3 py-2 eyebrow text-[9.5px] text-ink-muted">
+                    Altitude
+                  </th>
+                  <th className="px-3 py-2 eyebrow text-[9.5px] text-ink-muted">
+                    Speed
+                  </th>
+                  <th className="px-3 py-2 eyebrow text-[9.5px] text-ink-muted">
+                    V/S
+                  </th>
                 </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {/* Footer hint */}
-      {tab === "overview" && chartConfig && (
-        <p className="mt-2 flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.14em] text-agent/70">
-          <Sparkles className="h-2.5 w-2.5" /> chart generated by the agent
-        </p>
-      )}
+              </thead>
+              <tbody className="divide-y divide-border-subtle text-xs">
+                {sortedFleet.map((f) => {
+                  const ft = toFt(f.baro_altitude);
+                  const kts = toKts(f.velocity);
+                  const fpm =
+                    f.vertical_rate != null
+                      ? Math.round(f.vertical_rate * FPM_PER_MS)
+                      : null;
+                  return (
+                    <tr
+                      key={f.icao24}
+                      className="transition hover:bg-elevated/40"
+                    >
+                      <td className="px-3 py-2 font-mono font-semibold text-ink-primary">
+                        {(f.callsign || f.icao24).trim()}
+                      </td>
+                      <td className="px-3 py-2 text-ink-secondary">
+                        {f.origin_country || "—"}
+                      </td>
+                      <td className="px-3 py-2 font-mono text-ink-primary">
+                        {f.on_ground
+                          ? "GND"
+                          : ft != null
+                          ? `FL${Math.round(ft / 100)}`
+                          : "—"}
+                      </td>
+                      <td className="px-3 py-2 font-mono text-ink-secondary">
+                        {kts != null ? `${kts} kt` : "—"}
+                      </td>
+                      <td className="px-3 py-2 font-mono text-ink-muted">
+                        {fpm != null ? `${fpm > 0 ? "+" : ""}${fpm}` : "—"}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

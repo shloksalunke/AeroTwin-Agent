@@ -1,30 +1,33 @@
 import type { Metadata } from "next";
-import { Inter, JetBrains_Mono, Sora } from "next/font/google";
+import { JetBrains_Mono, Lora, Plus_Jakarta_Sans } from "next/font/google";
+import { ThemeProvider } from "@/components/ThemeProvider";
 import "./globals.css";
 
-const inter = Inter({
+const plusJakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
-  variable: "--font-inter",
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-sans",
   display: "swap",
 });
 
-const sora = Sora({
+const lora = Lora({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-sora",
+  weight: ["400", "500", "600"],
+  style: ["normal", "italic"],
+  variable: "--font-serif",
   display: "swap",
 });
 
 const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
-  variable: "--font-jetbrains-mono",
+  variable: "--font-mono",
   display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "AeroTwin — Spatial AI agent for live airspace",
+  title: "AeroTwin — Autonomous Airspace Intelligence",
   description:
-    "A living digital twin of the sky: live flight telemetry, NOAA SIGMETs and spatial reasoning in one command surface.",
+    "Executive 3D airspace command center combining live ADS-B flight telemetry, NOAA SIGMET hazards, and an auditable spatial AI agent.",
 };
 
 export default function RootLayout({
@@ -35,10 +38,11 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${inter.variable} ${sora.variable} ${jetbrainsMono.variable} dark`}
+      className={`${plusJakarta.variable} ${lora.variable} ${jetbrainsMono.variable} dark`}
+      suppressHydrationWarning
     >
-      <body className="bg-ink-950 font-sans text-slate-100 antialiased selection:bg-jet/25 selection:text-white">
-        {children}
+      <body className="bg-canvas font-sans text-ink-primary antialiased">
+        <ThemeProvider>{children}</ThemeProvider>
       </body>
     </html>
   );
