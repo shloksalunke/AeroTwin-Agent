@@ -3,7 +3,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
-  Bot,
+  ArrowUp,
+  BrainCircuit,
   Check,
   ChevronDown,
   ChevronRight,
@@ -13,12 +14,10 @@ import {
   KeyRound,
   Loader2,
   Pencil,
-  Send,
+  Settings2,
   Sparkles,
   Square,
   Terminal,
-  User,
-  Wrench,
   X,
 } from "lucide-react";
 import type {
@@ -33,18 +32,36 @@ const API_BASE =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
 const QUICK_PROMPTS = [
-  "Find flights near active storms",
-  "Show flight delay breakdown chart",
-  "Fly to North Atlantic turbulence & check diversion rules",
+  "Find flights near active severe storms",
   "Show altitude distribution of airborne flights",
+  "Fly to North Atlantic turbulence & check diversion rules",
+  "Show traffic volume by origin country",
 ];
 
-function renderInlineMarkdown(text: string): React.ReactNode[] {
-  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+const TOOL_LABELS: Record<string, string> = {
+  sql_tool: "SQL Query",
+  geo_tool: "Spatial Query",
+  viz_tool: "Chart Builder",
+  globe_control_tool: "Globe Control",
+};
+
+function toolLabel(name: string): string {
+  return TOOL_LABELS[name] ?? name.replace(/_/g, " ");
+}
+
+/* ------------------------------------------------------------------ */
+/* Markdown rendering                                                  */
+/* ------------------------------------------------------------------ */
+
+function renderInline(text: string): React.ReactNode[] {
+  const parts = text.split(
+    /(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\([^)\s]+\)|\*[^*\n]+\*)/g
+  );
+
   return parts.map((part, idx) => {
     if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
       return (
-        <strong key={idx} className="font-semibold text-slate-50">
+        <strong key={idx} className="font-semibold text-ink-primary">
           {part.slice(2, -2)}
         </strong>
       );
@@ -53,10 +70,31 @@ function renderInlineMarkdown(text: string): React.ReactNode[] {
       return (
         <code
           key={idx}
-          className="rounded bg-slate-800/90 px-1 py-0.5 font-mono text-[11px] text-cyan-300"
+          className="rounded-md border border-border-subtle bg-elevated px-1.5 py-0.5 font-mono text-[11.5px] text-copper"
         >
           {part.slice(1, -1)}
         </code>
+      );
+    }
+    const link = part.match(/^\[([^\]]+)\]\(([^)\s]+)\)$/);
+    if (link) {
+      return (
+        <a
+          key={idx}
+          href={link[2]}
+          target="_blank"
+          rel="noreferrer"
+          className="text-copper underline decoration-copper/40 underline-offset-2 transition hover:decoration-copper"
+        >
+          {link[1]}
+        </a>
+      );
+    }
+    if (part.startsWith("*") && part.endsWith("*") && part.length > 2) {
+      return (
+        <em key={idx} className="italic text-ink-secondary">
+          {part.slice(1, -1)}
+        </em>
       );
     }
     return <React.Fragment key={idx}>{part}</React.Fragment>;
@@ -69,15 +107,19 @@ function FormattedMessage({ content }: { content: string }) {
   let i = 0;
 
   while (i < lines.length) {
-    const line = lines[i].trimEnd();
-    const trimmed = line.trim();
+    const trimmed = lines[i].trim();
 
     if (!trimmed) {
       i++;
       continue;
     }
 
-    // Fenced code block (```...```)
+    if (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
+      blocks.push(<hr key={`hr-${i}`} className="my-3.5 border-border-subtle" />);
+      i++;
+      continue;
+    }
+
     if (trimmed.startsWith("```")) {
       const codeLines: string[] = [];
       i++;
@@ -89,7 +131,7 @@ function FormattedMessage({ content }: { content: string }) {
       blocks.push(
         <pre
           key={`code-${i}`}
-          className="my-2 overflow-x-auto rounded-lg border border-slate-800 bg-slate-950/90 p-2.5 font-mono text-[11px] text-cyan-200"
+          className="my-2.5 overflow-x-auto rounded-xl border border-border-subtle bg-elevated/80 p-3 font-mono text-[11.5px] leading-relaxed text-ink-primary"
         >
           <code>{codeLines.join("\n")}</code>
         </pre>
@@ -97,7 +139,6 @@ function FormattedMessage({ content }: { content: string }) {
       continue;
     }
 
-    // Markdown table
     if (
       trimmed.startsWith("|") &&
       i + 1 < lines.length &&
@@ -113,7 +154,7 @@ function FormattedMessage({ content }: { content: string }) {
           .map((c) => c.trim());
 
       const headers = parseRow(trimmed);
-      i += 2; // skip header + separator
+      i += 2;
       const rows: string[][] = [];
       while (i < lines.length && lines[i].trim().startsWith("|")) {
         rows.push(parseRow(lines[i]));
@@ -123,24 +164,30 @@ function FormattedMessage({ content }: { content: string }) {
       blocks.push(
         <div
           key={`tbl-${i}`}
-          className="my-2 overflow-x-auto rounded-lg border border-slate-800 bg-slate-950/70"
+          className="my-2.5 overflow-x-auto rounded-xl border border-border-subtle bg-surface"
         >
-          <table className="w-full text-left font-mono text-[11px]">
-            <thead className="border-b border-slate-800 bg-slate-900/90 text-cyan-300">
+          <table className="w-full text-left">
+            <thead className="border-b border-border-subtle bg-elevated/70">
               <tr>
                 {headers.map((h, hi) => (
-                  <th key={hi} className="px-2.5 py-1.5 font-semibold">
+                  <th
+                    key={hi}
+                    className="px-3 py-2 eyebrow text-[9.5px] text-ink-muted"
+                  >
                     {h}
                   </th>
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/60">
+            <tbody className="divide-y divide-border-subtle">
               {rows.map((row, ri) => (
-                <tr key={ri} className="hover:bg-slate-900/50">
+                <tr key={ri} className="hover:bg-elevated/40">
                   {row.map((cell, ci) => (
-                    <td key={ci} className="px-2.5 py-1.5 text-slate-300">
-                      {renderInlineMarkdown(cell)}
+                    <td
+                      key={ci}
+                      className="px-3 py-2 text-xs text-ink-secondary"
+                    >
+                      {renderInline(cell)}
                     </td>
                   ))}
                 </tr>
@@ -152,22 +199,37 @@ function FormattedMessage({ content }: { content: string }) {
       continue;
     }
 
-    // Headings
-    const headingMatch = trimmed.match(/^(#{1,3})\s+(.+)$/);
-    if (headingMatch) {
+    if (trimmed.startsWith(">")) {
+      const quote: string[] = [];
+      while (i < lines.length && lines[i].trim().startsWith(">")) {
+        quote.push(lines[i].trim().replace(/^>\s?/, ""));
+        i++;
+      }
+      blocks.push(
+        <blockquote
+          key={`q-${i}`}
+          className="my-2.5 rounded-r-lg border-l-2 border-copper bg-elevated/50 py-2 pl-3.5 pr-3 text-[13px] text-ink-secondary"
+        >
+          {renderInline(quote.join(" "))}
+        </blockquote>
+      );
+      continue;
+    }
+
+    const heading = trimmed.match(/^(#{1,4})\s+(.+)$/);
+    if (heading) {
       blocks.push(
         <h4
           key={`h-${i}`}
-          className="mt-2 mb-1 font-mono text-[11px] font-bold uppercase tracking-wider text-cyan-300 first:mt-0"
+          className="mb-1.5 mt-3.5 font-serif text-base font-semibold tracking-tight text-ink-primary first:mt-0"
         >
-          {renderInlineMarkdown(headingMatch[2])}
+          {renderInline(heading[2])}
         </h4>
       );
       i++;
       continue;
     }
 
-    // Bullet list
     if (/^[-*]\s+/.test(trimmed)) {
       const items: string[] = [];
       while (i < lines.length && /^[-*]\s+/.test(lines[i].trim())) {
@@ -175,11 +237,14 @@ function FormattedMessage({ content }: { content: string }) {
         i++;
       }
       blocks.push(
-        <ul key={`ul-${i}`} className="my-1.5 space-y-1 pl-1">
+        <ul key={`ul-${i}`} className="my-2 space-y-1.5">
           {items.map((item, idx) => (
-            <li key={idx} className="flex items-start gap-2 text-slate-200">
-              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-cyan-400" />
-              <span>{renderInlineMarkdown(item)}</span>
+            <li
+              key={idx}
+              className="flex gap-2.5 text-[13px] leading-relaxed text-ink-secondary"
+            >
+              <span className="mt-[8px] h-1.5 w-1.5 shrink-0 rounded-full bg-copper/80" />
+              <span>{renderInline(item)}</span>
             </li>
           ))}
         </ul>
@@ -187,7 +252,6 @@ function FormattedMessage({ content }: { content: string }) {
       continue;
     }
 
-    // Numbered list
     if (/^\d+\.\s+/.test(trimmed)) {
       const items: string[] = [];
       while (i < lines.length && /^\d+\.\s+/.test(lines[i].trim())) {
@@ -195,13 +259,16 @@ function FormattedMessage({ content }: { content: string }) {
         i++;
       }
       blocks.push(
-        <ol key={`ol-${i}`} className="my-1.5 space-y-1 pl-1">
+        <ol key={`ol-${i}`} className="my-2 space-y-1.5">
           {items.map((item, idx) => (
-            <li key={idx} className="flex items-start gap-2 text-slate-200">
-              <span className="font-mono text-[11px] font-semibold text-cyan-400">
+            <li
+              key={idx}
+              className="flex gap-2.5 text-[13px] leading-relaxed text-ink-secondary"
+            >
+              <span className="font-mono text-xs font-semibold text-copper">
                 {idx + 1}.
               </span>
-              <span>{renderInlineMarkdown(item)}</span>
+              <span>{renderInline(item)}</span>
             </li>
           ))}
         </ol>
@@ -209,17 +276,23 @@ function FormattedMessage({ content }: { content: string }) {
       continue;
     }
 
-    // Regular paragraph
     blocks.push(
-      <p key={`p-${i}`} className="my-1 text-slate-200 first:mt-0 last:mb-0">
-        {renderInlineMarkdown(trimmed)}
+      <p
+        key={`p-${i}`}
+        className="my-1.5 text-[14px] leading-relaxed text-ink-secondary first:mt-0 last:mb-0"
+      >
+        {renderInline(trimmed)}
       </p>
     );
     i++;
   }
 
-  return <div className="space-y-1 break-words">{blocks}</div>;
+  return <div className="break-words">{blocks}</div>;
 }
+
+/* ------------------------------------------------------------------ */
+/* Panel                                                               */
+/* ------------------------------------------------------------------ */
 
 interface ChatPanelProps {
   provider: LLMProvider;
@@ -238,18 +311,7 @@ export default function ChatPanel({
   onGlobeCommand,
   onChartConfig,
 }: ChatPanelProps) {
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      id: "welcome-msg",
-      role: "assistant",
-      content:
-        "AeroTwin MCP Command Agent online. Query live airspace telemetry, run spatial storm-intersection checks, generate analytics charts, or control the 3D globe.",
-      timestamp: new Date().toLocaleTimeString([], {
-        hour: "2-digit",
-        minute: "2-digit",
-      }),
-    },
-  ]);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [isStreaming, setIsStreaming] = useState(false);
   const [showKey, setShowKey] = useState(false);
@@ -300,6 +362,9 @@ export default function ChatPanel({
     const trimmed = (queryText ?? input).trim();
     if (!trimmed || (isStreaming && !baseMessages)) return;
 
+    // Clear previous flight highlights as soon as a new prompt is submitted
+    onGlobeCommand({ action: "clear_highlights", _issuedAt: Date.now() });
+
     if (!queryText) setInput("");
 
     const sourceMessages = baseMessages ?? messages;
@@ -335,7 +400,6 @@ export default function ChatPanel({
     const controller = new AbortController();
     abortRef.current = controller;
 
-    // Build multi-turn history from existing messages (user + assistant text only)
     const history = sourceMessages
       .filter((m) => m.role === "user" || (m.role === "assistant" && m.content))
       .map((m) => ({ role: m.role, content: m.content }));
@@ -447,7 +511,6 @@ export default function ChatPanel({
                   })
                 );
 
-                // Dispatch viz_tool output to AnalyticsDashboard
                 if (toolName === "viz_tool" && rawResult) {
                   try {
                     const parsed =
@@ -458,7 +521,7 @@ export default function ChatPanel({
                       onChartConfig(parsed as ChartConfig);
                     }
                   } catch {
-                    // ignore partial/truncated JSON
+                    // ignore partial JSON
                   }
                 }
               } else if (evt.type === "globe_command") {
@@ -509,13 +572,12 @@ export default function ChatPanel({
                 );
               }
             } catch {
-              // ignore non-JSON SSE line
+              // ignore non-JSON line
             }
           }
         }
       }
 
-      // Ensure streaming flag is cleared on stream end
       setMessages((prev) =>
         prev.map((m) =>
           m.id === assistantId ? { ...m, isStreaming: false } : m
@@ -530,10 +592,12 @@ export default function ChatPanel({
                   ...m,
                   isStreaming: false,
                   content: m.content
-                    ? `${m.content}\n\n*(Paused by operator)*`
-                    : "*(Response paused by operator)*",
+                    ? `${m.content}\n\n*(paused)*`
+                    : "*(response paused)*",
                   toolCalls: (m.toolCalls ?? []).map((tc) =>
-                    tc.status === "running" ? { ...tc, status: "completed" } : tc
+                    tc.status === "running"
+                      ? { ...tc, status: "completed" }
+                      : tc
                   ),
                 }
               : m
@@ -543,330 +607,329 @@ export default function ChatPanel({
         const errMessage =
           err instanceof Error
             ? err.message
-            : "Unable to reach AeroTwin MCP backend at http://localhost:8000";
+            : "Unable to reach AeroTwin Agent backend.";
         setMessages((prev) =>
           prev.map((m) =>
             m.id === assistantId
-              ? {
-                  ...m,
-                  isStreaming: false,
-                  error: `${errMessage}. Verify the FastAPI server is running on port 8000.`,
-                }
+              ? { ...m, error: errMessage, isStreaming: false }
               : m
           )
         );
       }
     } finally {
-      setIsStreaming(false);
       abortRef.current = null;
+      setIsStreaming(false);
     }
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
-      sendMessage();
+      void sendMessage();
     }
   };
 
   return (
-    <div className="flex h-full flex-col rounded-xl border border-slate-800/90 bg-slate-950/95">
-      {/* Chat Header & Provider Controls */}
-      <div className="border-b border-slate-800/90 px-4 py-3">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-cyan-500/15 border border-cyan-500/40">
-              <Bot className="h-4 w-4 text-cyan-400" />
-            </div>
-            <div>
-              <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-slate-100">
-                MCP AI Copilot
-              </h2>
-              <p className="font-mono text-[10px] text-slate-400">
-                Hybrid RAG + Spatial & Viz Tools
-              </p>
-            </div>
+    <div className="luxury-panel flex h-full flex-col overflow-hidden">
+      {/* Header */}
+      <div className="flex items-center justify-between border-b border-border-subtle px-4 py-3">
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-copper/25 bg-copper-soft text-copper">
+            <BrainCircuit className="h-3.5 w-3.5" strokeWidth={1.8} />
+          </span>
+          <div>
+            <p className="font-serif text-[17px] font-medium leading-none text-ink-primary">
+              Airspace Agent
+            </p>
+            <p className="mt-1 font-mono text-[11px] uppercase tracking-[0.12em] text-ink-muted">
+              {provider === "gemini" ? "Gemini" : "Groq"} ·{" "}
+              {apiKey ? "Session Key" : "Server Env"}
+            </p>
           </div>
-
-          <button
-            type="button"
-            onClick={() => setShowSettings((v) => !v)}
-            className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1 font-mono text-[10px] transition ${
-              showSettings || apiKey
-                ? "border-cyan-500/50 bg-cyan-500/10 text-cyan-300"
-                : "border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-600"
-            }`}
-          >
-            <KeyRound className="h-3 w-3" />
-            <span>{provider.toUpperCase()}</span>
-          </button>
         </div>
 
-        {/* Collapsible Runtime Provider & API Key Bar */}
-        {showSettings && (
-          <div className="mt-3 flex flex-col gap-2 rounded-lg border border-slate-800 bg-slate-900/80 p-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <label className="font-mono text-[10px] uppercase text-slate-400 flex items-center gap-1">
-                <Cpu className="h-3 w-3 text-cyan-400" />
-                LLM Provider
-              </label>
-              <select
-                value={provider}
-                onChange={(e) => onProviderChange(e.target.value as LLMProvider)}
-                className="rounded border border-slate-700 bg-slate-950 px-2 py-1 font-mono text-[11px] text-slate-200 focus:border-cyan-500 focus:outline-none"
-              >
-                <option value="gemini">Gemini (Primary)</option>
-                <option value="groq">Groq (Fallback)</option>
-              </select>
-            </div>
-
-            <div className="flex flex-col gap-1">
-              <label className="font-mono text-[10px] uppercase text-slate-400">
-                Runtime API Key (Optional if set in backend .env)
-              </label>
-              <div className="relative flex items-center">
-                <input
-                  type={showKey ? "text" : "password"}
-                  value={apiKey}
-                  onChange={(e) => onApiKeyChange(e.target.value)}
-                  placeholder={`Enter ${provider.toUpperCase()} API key (session only)...`}
-                  className="w-full rounded border border-slate-700 bg-slate-950 py-1.5 pl-2.5 pr-8 font-mono text-[11px] text-slate-200 placeholder:text-slate-600 focus:border-cyan-500 focus:outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowKey((v) => !v)}
-                  className="absolute right-2 text-slate-400 hover:text-slate-200"
-                  title={showKey ? "Hide API key" : "Show API key"}
-                >
-                  {showKey ? (
-                    <EyeOff className="h-3.5 w-3.5" />
-                  ) : (
-                    <Eye className="h-3.5 w-3.5" />
-                  )}
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
+        <button
+          type="button"
+          onClick={() => setShowSettings((v) => !v)}
+          className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 font-mono text-[10.5px] uppercase tracking-[0.12em] transition ${
+            showSettings
+              ? "border-copper/40 bg-copper-soft text-copper"
+              : "border-border-subtle bg-elevated/60 text-ink-secondary hover:border-copper/40 hover:text-copper"
+          }`}
+          title="Quick model settings"
+        >
+          <Settings2 className="h-3.5 w-3.5" />
+          <span className="hidden sm:inline">Model</span>
+        </button>
       </div>
 
-      {/* Messages Feed */}
-      <div className="flex-1 space-y-3 overflow-y-auto p-3.5">
-        {messages.map((msg) => {
-          const isUser = msg.role === "user";
-          const hasThinking = msg.thinking && msg.thinking.length > 0;
-          const isThinkingOpen = !!expandedThinking[msg.id];
-
-          return (
-            <div
-              key={msg.id}
-              className={`flex flex-col gap-1.5 ${
-                isUser ? "items-end" : "items-start"
-              }`}
+      {/* Inline Quick Settings */}
+      {showSettings && (
+        <div className="animate-slide-in space-y-2.5 border-b border-border-subtle bg-elevated/45 px-4 py-3">
+          <div className="flex items-center justify-between">
+            <span className="eyebrow text-[9.5px] text-ink-muted">
+              Provider & Session Key
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowSettings(false)}
+              className="text-ink-muted hover:text-ink-primary"
             >
-              <div className="flex items-center gap-1.5 font-mono text-[10px] text-slate-500">
-                {isUser ? (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => handleStartEdit(msg)}
-                      className="rounded p-0.5 text-slate-500 transition hover:bg-slate-800 hover:text-cyan-300"
-                      title="Edit & resend prompt"
-                    >
-                      <Pencil className="h-2.5 w-2.5" />
-                    </button>
-                    <span>OPERATOR</span>
-                    <User className="h-3 w-3 text-slate-400" />
-                  </>
-                ) : (
-                  <>
-                    <Bot className="h-3 w-3 text-cyan-400" />
-                    <span className="text-cyan-400">AEROTWIN</span>
-                    {msg.provider && (
-                      <span className="rounded bg-slate-800 px-1 py-0.2 text-[9px] uppercase text-slate-400">
-                        {msg.provider}
-                      </span>
-                    )}
-                  </>
-                )}
-                <span>• {msg.timestamp}</span>
-              </div>
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
 
-              <div
-                className={`max-w-[95%] rounded-xl px-3.5 py-2.5 text-xs leading-relaxed ${
-                  isUser
-                    ? "bg-cyan-600/20 border border-cyan-500/40 text-slate-100"
-                    : "bg-slate-900/90 border border-slate-800 text-slate-200 w-full"
+          <div className="grid grid-cols-2 gap-2">
+            {(["gemini", "groq"] as LLMProvider[]).map((p) => (
+              <button
+                key={p}
+                type="button"
+                onClick={() => onProviderChange(p)}
+                className={`flex items-center justify-between rounded-lg border px-3 py-1.5 text-xs font-medium capitalize transition ${
+                  provider === p
+                    ? "border-copper/50 bg-copper-soft text-copper"
+                    : "border-border-subtle bg-surface text-ink-secondary hover:border-border-strong"
                 }`}
               >
-                {/* Collapsible Thinking Trace */}
-                {hasThinking && (
-                  <div className="mb-2 rounded-lg border border-slate-800 bg-slate-950/70">
+                <span className="flex items-center gap-1.5">
+                  <Cpu className="h-3.5 w-3.5" />
+                  {p}
+                </span>
+                {provider === p && <Check className="h-3.5 w-3.5" />}
+              </button>
+            ))}
+          </div>
+
+          <div className="relative">
+            <KeyRound className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-muted" />
+            <input
+              type={showKey ? "text" : "password"}
+              value={apiKey}
+              onChange={(e) => onApiKeyChange(e.target.value)}
+              placeholder={`Paste ${provider} API key (session only)`}
+              className="w-full rounded-lg border border-border-subtle bg-surface py-1.5 pl-9 pr-9 font-mono text-xs text-ink-primary placeholder:text-ink-muted focus:border-copper focus:outline-none"
+            />
+            <button
+              type="button"
+              onClick={() => setShowKey((v) => !v)}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink-primary"
+            >
+              {showKey ? (
+                <EyeOff className="h-3.5 w-3.5" />
+              ) : (
+                <Eye className="h-3.5 w-3.5" />
+              )}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Messages Feed */}
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4">
+        {messages.length === 0 ? (
+          <div className="flex h-full flex-col justify-center py-6">
+            <div className="mx-auto max-w-sm text-center">
+              <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl border border-copper/25 bg-copper-soft text-copper">
+                <Sparkles className="h-5 w-5" strokeWidth={1.7} />
+              </div>
+              <h3 className="mt-4 font-serif text-xl font-medium text-ink-primary">
+                Ask the airspace anything.
+              </h3>
+              <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">
+                Query live flights, inspect SIGMET storm overlaps, control the
+                3D globe, or generate telemetry charts.
+              </p>
+            </div>
+
+            <div className="mt-6 space-y-2">
+              {QUICK_PROMPTS.map((prompt) => (
+                <button
+                  key={prompt}
+                  type="button"
+                  onClick={() => void sendMessage(prompt)}
+                  className="flex w-full items-center justify-between gap-2 rounded-xl border border-border-subtle bg-elevated/40 px-3.5 py-2.5 text-left text-[13px] font-medium text-ink-secondary transition hover:border-copper/40 hover:bg-copper-soft/50 hover:text-ink-primary"
+                >
+                  <span className="truncate">{prompt}</span>
+                  <ArrowUp className="h-3.5 w-3.5 shrink-0 rotate-45 text-copper" />
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          messages.map((msg) => {
+            if (msg.role === "user") {
+              return (
+                <div key={msg.id} className="group flex justify-end">
+                  {editingMsgId === msg.id ? (
+                    <div className="w-full space-y-2 rounded-2xl border border-copper/40 bg-elevated p-3">
+                      <textarea
+                        value={editingText}
+                        onChange={(e) => setEditingText(e.target.value)}
+                        rows={2}
+                        className="w-full resize-none bg-transparent text-xs text-ink-primary focus:outline-none"
+                      />
+                      <div className="flex justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setEditingMsgId(null)}
+                          className="rounded-lg px-2.5 py-1 text-xs text-ink-muted hover:text-ink-primary"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleSaveEdit(msg.id)}
+                          className="rounded-lg bg-copper px-3 py-1 text-xs font-medium text-white"
+                        >
+                          Resend
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="relative max-w-[88%] rounded-2xl rounded-br-sm border border-copper/25 bg-copper-soft px-3.5 py-2.5">
+                      <p className="text-[14px] leading-relaxed text-ink-primary">
+                        {msg.content}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => handleStartEdit(msg)}
+                        title="Edit & resend"
+                        className="absolute -left-7 top-2 opacity-0 transition group-hover:opacity-100 text-ink-muted hover:text-copper"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            }
+
+            const hasThinking = (msg.thinking?.length ?? 0) > 0;
+            const hasTools = (msg.toolCalls?.length ?? 0) > 0;
+            const isThinkingOpen =
+              expandedThinking[msg.id] ?? (msg.isStreaming && !msg.content);
+
+            return (
+              <div key={msg.id} className="space-y-2.5">
+                {/* Trending Reasoning & Tool Trace Accordion */}
+                {(msg.isStreaming || hasThinking || hasTools) && (
+                  <div className="overflow-hidden rounded-xl border border-border-subtle bg-elevated/45">
                     <button
                       type="button"
                       onClick={() => toggleThinking(msg.id)}
-                      className="flex w-full items-center justify-between px-2.5 py-1.5 font-mono text-[10px] text-slate-400 hover:text-slate-200"
+                      className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left transition hover:bg-elevated/70"
                     >
-                      <span className="flex items-center gap-1.5">
-                        <Terminal className="h-3 w-3 text-indigo-400" />
-                        Agent Reasoning ({msg.thinking!.length} steps)
+                      <span className="flex items-center gap-2">
+                        {msg.isStreaming && !msg.content ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin text-copper" />
+                        ) : (
+                          <BrainCircuit className="h-3.5 w-3.5 text-gold" />
+                        )}
+                        <span className="font-mono text-[11px] font-medium text-ink-secondary">
+                          {msg.isStreaming && !msg.content
+                            ? "Reasoning & querying airspace…"
+                            : `Thought process · ${msg.thinking?.length ?? 0} steps${
+                                hasTools
+                                  ? ` · ${msg.toolCalls?.length} tools`
+                                  : ""
+                              }`}
+                        </span>
                       </span>
                       {isThinkingOpen ? (
-                        <ChevronDown className="h-3 w-3" />
+                        <ChevronDown className="h-3.5 w-3.5 text-ink-muted" />
                       ) : (
-                        <ChevronRight className="h-3 w-3" />
+                        <ChevronRight className="h-3.5 w-3.5 text-ink-muted" />
                       )}
                     </button>
-                    {isThinkingOpen && (
-                      <div className="border-t border-slate-800/80 px-2.5 py-2 space-y-1 font-mono text-[10px] text-slate-400">
-                        {msg.thinking!.map((t, i) => (
-                          <div key={i} className="leading-snug">
-                            → {t}
-                          </div>
+
+                    {isThinkingOpen && (hasThinking || hasTools) && (
+                      <div className="space-y-2 border-t border-border-subtle px-3 py-2.5">
+                        {msg.thinking?.map((step, idx) => (
+                          <p
+                            key={idx}
+                            className="border-l-2 border-gold/40 pl-2.5 font-mono text-[11px] leading-relaxed text-ink-muted"
+                          >
+                            {step}
+                          </p>
                         ))}
+
+                        {hasTools && (
+                          <div className="flex flex-wrap gap-1.5 pt-1">
+                            {msg.toolCalls?.map((tc) => (
+                              <span
+                                key={tc.id}
+                                className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 font-mono text-[10.5px] ${
+                                  tc.status === "running"
+                                    ? "border-copper/40 bg-copper-soft text-copper"
+                                    : "border-border-subtle bg-surface text-ink-secondary"
+                                }`}
+                              >
+                                {tc.status === "running" ? (
+                                  <Loader2 className="h-3 w-3 animate-spin" />
+                                ) : (
+                                  <Terminal className="h-3 w-3 text-emerald-500" />
+                                )}
+                                <span>{toolLabel(tc.tool)}</span>
+                              </span>
+                            ))}
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
                 )}
 
-                {/* Tool Call Badges */}
-                {msg.toolCalls && msg.toolCalls.length > 0 && (
-                  <div className="mb-2.5 flex flex-wrap gap-1.5">
-                    {msg.toolCalls.map((tc) => (
-                      <div
-                        key={tc.id}
-                        className={`flex items-center gap-1.5 rounded-md border px-2 py-1 font-mono text-[10px] ${
-                          tc.status === "running"
-                            ? "border-amber-500/40 bg-amber-500/10 text-amber-300"
-                            : "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
-                        }`}
-                        title={
-                          tc.args ? JSON.stringify(tc.args, null, 2) : tc.tool
-                        }
-                      >
-                        {tc.status === "running" ? (
-                          <Loader2 className="h-2.5 w-2.5 animate-spin" />
-                        ) : (
-                          <Wrench className="h-2.5 w-2.5" />
-                        )}
-                        <span>{tc.tool}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {/* Answer / Message Content (with inline edit for user messages) */}
-                {isUser && editingMsgId === msg.id ? (
-                  <div className="flex flex-col gap-2 min-w-[220px]">
-                    <textarea
-                      rows={2}
-                      value={editingText}
-                      onChange={(e) => setEditingText(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" && !e.shiftKey) {
-                          e.preventDefault();
-                          handleSaveEdit(msg.id);
-                        } else if (e.key === "Escape") {
-                          setEditingMsgId(null);
-                        }
-                      }}
-                      autoFocus
-                      className="w-full resize-none rounded-lg border border-cyan-500/50 bg-slate-950/90 p-2 text-xs text-slate-100 focus:outline-none"
-                    />
-                    <div className="flex justify-end gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setEditingMsgId(null)}
-                        className="flex items-center gap-1 rounded border border-slate-700 px-2 py-0.5 font-mono text-[10px] text-slate-300 hover:bg-slate-800"
-                      >
-                        <X className="h-2.5 w-2.5" />
-                        Cancel
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleSaveEdit(msg.id)}
-                        disabled={!editingText.trim()}
-                        className="flex items-center gap-1 rounded bg-cyan-500 px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-950 hover:bg-cyan-400 disabled:opacity-50"
-                      >
-                        <Check className="h-2.5 w-2.5" />
-                        Save & Resend
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  msg.content && <FormattedMessage content={msg.content} />
-                )}
-
-                {msg.isStreaming && !msg.content && !msg.error && (
-                  <div className="flex items-center gap-2 font-mono text-[11px] text-cyan-400">
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    <span>Synthesizing telemetry & RAG context...</span>
+                {/* Assistant Answer */}
+                {msg.content && (
+                  <div className="rounded-2xl border border-border-subtle bg-surface px-4 py-3 shadow-sm">
+                    <FormattedMessage content={msg.content} />
+                    {msg.isStreaming && <span className="caret" />}
                   </div>
                 )}
 
                 {msg.error && (
-                  <div className="mt-2 flex items-start gap-2 rounded-lg border border-red-500/40 bg-red-950/40 p-2 font-mono text-[11px] text-red-300">
-                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-400" />
+                  <div className="flex items-start gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-500">
+                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                     <span>{msg.error}</span>
                   </div>
                 )}
               </div>
-            </div>
-          );
-        })}
+            );
+          })
+        )}
         <div ref={messagesEndRef} />
       </div>
 
-      {/* Quick-Action Prompt Chips */}
-      <div className="border-t border-slate-800/80 px-3 pt-2.5 pb-1.5">
-        <div className="mb-1.5 flex items-center gap-1 font-mono text-[10px] uppercase tracking-wider text-slate-500">
-          <Sparkles className="h-3 w-3 text-cyan-400" />
-          <span>Quick Commands</span>
-        </div>
-        <div className="flex flex-wrap gap-1.5">
-          {QUICK_PROMPTS.map((prompt) => (
-            <button
-              key={prompt}
-              type="button"
-              disabled={isStreaming}
-              onClick={() => sendMessage(prompt)}
-              className="rounded-md border border-slate-800 bg-slate-900/90 px-2 py-1 text-left font-mono text-[10px] text-slate-300 transition hover:border-cyan-500/50 hover:text-cyan-300 disabled:opacity-40"
-            >
-              {prompt}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Prompt Input Bar */}
-      <div className="p-3 pt-1.5">
-        <div className="flex items-end gap-2 rounded-xl border border-slate-800 bg-slate-900/90 p-2 focus-within:border-cyan-500/60">
+      {/* Composer */}
+      <div className="border-t border-border-subtle bg-surface p-3">
+        <div className="flex items-end gap-2 rounded-xl border border-border-strong bg-elevated/55 p-2 transition focus-within:border-copper/60">
           <textarea
-            rows={2}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Ask AeroTwin about live flights, SIGMETs, delays, or globe navigation..."
-            className="flex-1 resize-none bg-transparent text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none"
+            rows={1}
+            placeholder="Ask about flights, storm hazards, or charts…"
+            className="max-h-28 min-h-[38px] flex-1 resize-none bg-transparent px-2 py-1.5 text-sm text-ink-primary placeholder:text-ink-muted focus:outline-none"
           />
+
           {isStreaming ? (
             <button
               type="button"
               onClick={stopStreaming}
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-red-500/50 bg-red-500/20 text-red-300 transition hover:bg-red-500/30"
-              title="Pause / Stop response"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-rose-500 text-white transition hover:bg-rose-600"
+              title="Stop response"
             >
               <Square className="h-3.5 w-3.5 fill-current" />
             </button>
           ) : (
             <button
               type="button"
+              onClick={() => void sendMessage()}
               disabled={!input.trim()}
-              onClick={() => sendMessage()}
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-cyan-500 text-slate-950 transition hover:bg-cyan-400 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-600"
-              title="Send command"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-copper to-gold text-white shadow-sm transition hover:brightness-110 disabled:opacity-40"
+              title="Send message"
             >
-              <Send className="h-4 w-4" />
+              <ArrowUp className="h-4 w-4" />
             </button>
           )}
         </div>

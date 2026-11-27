@@ -108,6 +108,42 @@ function kmOrZoomToMeters(km?: number, zoom?: number): number {
   return 4_500_000;
 }
 
+function HudButton({
+  active = false,
+  tone = "jet",
+  onClick,
+  title,
+  children,
+}: {
+  active?: boolean;
+  tone?: "jet" | "ember" | "emerald" | "neutral";
+  onClick: () => void;
+  title: string;
+  children: React.ReactNode;
+}) {
+  const tones = {
+    jet: "bg-copper-soft text-copper",
+    ember: "bg-gold-soft text-gold",
+    emerald: "bg-emerald-500/15 text-emerald-500",
+    neutral: "bg-elevated text-ink-primary",
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={title}
+      className={`flex h-7 w-7 items-center justify-center rounded-lg transition ${
+        active
+          ? tones[tone]
+          : "text-ink-muted hover:bg-elevated hover:text-ink-primary"
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
 export default function CesiumGlobe({
   flights,
   hazards,
@@ -141,7 +177,7 @@ export default function CesiumGlobe({
   autoRotateRef.current = autoRotate;
 
   const [highlightedIds, setHighlightedIds] = useState<Set<string>>(new Set());
-  const [highlightColor, setHighlightColor] = useState<string>("#EF4444");
+  const [highlightColor, setHighlightColor] = useState<string>("#F5B84A");
   const [lastCommandLabel, setLastCommandLabel] = useState<string | null>(null);
   const [dynamicHazards, setDynamicHazards] = useState<WeatherHazard[] | null>(
     null
@@ -423,6 +459,15 @@ export default function CesiumGlobe({
         break;
       }
 
+      case "clear_highlights": {
+        cmdFlightsRef.current = [];
+        setHighlightedIds(new Set());
+        waveActiveUntilRef.current = 0;
+        wavesSourceRef.current?.entities.removeAll();
+        setLastCommandLabel("HIGHLIGHTS CLEARED");
+        break;
+      }
+
       case "reset_view": {
         cmdFlightsRef.current = [];
         setHighlightedIds(new Set());
@@ -505,9 +550,9 @@ export default function CesiumGlobe({
     drStateRef.current.clear();
 
     if (showFlights) {
-      const normalAirColor = Cesium.Color.fromCssColorString("#22d3ee");
-      const groundColor = Cesium.Color.fromCssColorString("#94a3b8");
-      const hiColor = Cesium.Color.fromCssColorString(highlightColor);
+      const normalAirColor = Cesium.Color.fromCssColorString("#D4AF63");
+      const groundColor = Cesium.Color.fromCssColorString("#8B8277");
+      const hiColor = Cesium.Color.fromCssColorString(highlightColor || "#E07A47");
 
       // Merge any highlighted flights from backend command that aren't in current 30s poll snapshot
       const seenIcaos = new Set(flights.map((fl) => fl.icao24.trim().toLowerCase()));
@@ -601,13 +646,15 @@ export default function CesiumGlobe({
                 },
                 label: {
                   text: (f.callsign || f.icao24).trim(),
-                  font: "bold 11px monospace",
-                  fillColor: Cesium.Color.WHITE,
+                  font: "600 11px 'JetBrains Mono', monospace",
+                  fillColor: Cesium.Color.fromCssColorString("#F4EFE6"),
                   showBackground: true,
                   backgroundColor:
-                    Cesium.Color.fromCssColorString("#DC2626").withAlpha(0.9),
-                  backgroundPadding: new Cesium.Cartesian2(5, 3),
-                  pixelOffset: new Cesium.Cartesian2(0, -22),
+                    Cesium.Color.fromCssColorString("#141210").withAlpha(0.88),
+                  backgroundPadding: new Cesium.Cartesian2(7, 4),
+                  pixelOffset: new Cesium.Cartesian2(0, -24),
+                  style: Cesium.LabelStyle.FILL,
+                  outlineWidth: 0,
                 },
               }
             : {}),
@@ -906,33 +953,35 @@ export default function CesiumGlobe({
   return (
     <div
       ref={containerRef}
-      className="relative h-full w-full overflow-hidden rounded-xl border border-slate-800/80 bg-slate-950"
+      className="relative h-full w-full overflow-hidden rounded-2xl border border-border-subtle bg-[#09090b]"
     >
       {/* Hover Tooltip */}
       {hoverInfo && (
         <div
-          className="pointer-events-none absolute z-30 rounded-md border bg-slate-950/95 px-2.5 py-2 font-mono text-[11px] text-slate-200 shadow-xl"
+          className="pointer-events-none absolute z-30 rounded-xl border bg-surface/95 px-3 py-2 font-mono text-[11px] text-ink-primary shadow-luxury backdrop-blur-md"
           style={{
             left: Math.min(hoverInfo.x + 14, (containerRef.current?.clientWidth ?? 600) - 220),
             top: Math.max(hoverInfo.y - 10, 12),
             borderColor:
               hoverInfo.type === "flight"
-                ? "#06b6d4"
+                ? "var(--accent)"
                 : hoverInfo.hazard?.severity === "SEV"
-                ? "#ef4444"
-                : "#f59e0b",
+                ? "#E55B5B"
+                : "#D4AF63",
             maxWidth: 230,
           }}
         >
           {hoverInfo.type === "flight" && hoverInfo.flight && (
             <>
-              <div className="mb-1 font-bold text-cyan-300">
-                ✈ {(hoverInfo.flight.callsign || hoverInfo.flight.icao24).trim()}
+              <div className="mb-1 font-bold text-copper">
+                {(hoverInfo.flight.callsign || hoverInfo.flight.icao24).trim()}
               </div>
-              <div>
-                ICAO24: <span className="text-slate-400">{hoverInfo.flight.icao24}</span>
+              <div className="text-ink-muted">
+                ICAO24: <span className="text-ink-secondary">{hoverInfo.flight.icao24}</span>
               </div>
-              <div>Country: {hoverInfo.flight.origin_country || "Unknown"}</div>
+              <div className="text-ink-secondary">
+                {hoverInfo.flight.origin_country || "Unknown"}
+              </div>
               <div>
                 Alt:{" "}
                 {hoverInfo.flight.baro_altitude != null
@@ -940,11 +989,11 @@ export default function CesiumGlobe({
                   : "N/A"}
               </div>
               <div>
-                Speed:{" "}
+                Spd:{" "}
                 {hoverInfo.flight.velocity != null
-                  ? `${Math.round(hoverInfo.flight.velocity * 1.94384)} kts`
+                  ? `${Math.round(hoverInfo.flight.velocity * 1.94384)} kt`
                   : "N/A"}{" "}
-                | Hdg:{" "}
+                · Hdg:{" "}
                 {hoverInfo.flight.true_track != null
                   ? `${Math.round(hoverInfo.flight.true_track)}°`
                   : "N/A"}
@@ -958,20 +1007,19 @@ export default function CesiumGlobe({
                 className="mb-1 font-bold"
                 style={{
                   color:
-                    hoverInfo.hazard.severity === "SEV" ? "#ef4444" : "#f59e0b",
+                    hoverInfo.hazard.severity === "SEV" ? "#E55B5B" : "#D4AF63",
                 }}
               >
-                ⚠ SIGMET {hoverInfo.hazard.hazard_id}
+                SIGMET {hoverInfo.hazard.hazard_id}
               </div>
               <div>
-                Type: <strong>{hoverInfo.hazard.hazard_type}</strong> | Severity:{" "}
+                Type: <strong>{hoverInfo.hazard.hazard_type}</strong> ·{" "}
                 <strong>{hoverInfo.hazard.severity}</strong>
               </div>
               {(hoverInfo.hazard.min_alt_ft != null ||
                 hoverInfo.hazard.max_alt_ft != null) && (
                 <div>
-                  Alt Band: FL
-                  {Math.round((hoverInfo.hazard.min_alt_ft ?? 0) / 100)}–FL
+                  FL{Math.round((hoverInfo.hazard.min_alt_ft ?? 0) / 100)}–FL
                   {Math.round((hoverInfo.hazard.max_alt_ft ?? 45000) / 100)}
                 </div>
               )}
@@ -980,168 +1028,121 @@ export default function CesiumGlobe({
         </div>
       )}
 
-      {/* Top-Left HUD: Live Telemetry Counters */}
-      <div className="pointer-events-none absolute left-3 top-3 z-20 flex flex-wrap items-center gap-2">
-        <div className="command-panel pointer-events-auto flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-mono">
-          <Plane className="h-3.5 w-3.5 text-cyan-400" />
-          <span className="text-slate-400">FLIGHTS</span>
-          <span className="font-semibold text-cyan-300">{flights.length}</span>
-        </div>
-
-        <div className="command-panel pointer-events-auto flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-mono">
-          <CloudLightning className="h-3.5 w-3.5 text-amber-400" />
-          <span className="text-slate-400">SIGMETS</span>
-          <span className="font-semibold text-amber-300">
-            {activeHazards.length}
+      {/* Clean Airspace HUD */}
+      <div className="pointer-events-none absolute inset-x-2.5 top-2.5 z-20 flex flex-wrap items-start justify-between gap-2 sm:inset-x-3 sm:top-3">
+        <div className="pointer-events-auto flex items-center gap-2.5 rounded-xl border border-border-strong bg-surface/90 px-3 py-1.5 shadow-card backdrop-blur-md sm:gap-3">
+          <span className="flex items-center gap-1.5">
+            <Plane className="h-3.5 w-3.5 text-gold" strokeWidth={1.8} />
+            <span className="font-mono text-xs font-semibold text-ink-primary">
+              {flights.length}
+            </span>
+            <span className="hidden font-mono text-[10px] uppercase tracking-[0.12em] text-ink-muted sm:inline">
+              aircraft
+            </span>
           </span>
-        </div>
-
-        <div className="command-panel pointer-events-auto flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-mono">
-          <Radio
-            className={`h-3 w-3 ${
-              wsConnected ? "text-emerald-400 animate-pulse" : "text-slate-500"
+          <span className="h-3.5 w-px bg-border-subtle" />
+          <span className="flex items-center gap-1.5">
+            <CloudLightning className="h-3.5 w-3.5 text-copper" strokeWidth={1.8} />
+            <span className="font-mono text-xs font-semibold text-ink-primary">
+              {activeHazards.length}
+            </span>
+            <span className="hidden font-mono text-[10px] uppercase tracking-[0.12em] text-ink-muted sm:inline">
+              sigmet
+            </span>
+          </span>
+          <span className="h-3.5 w-px bg-border-subtle" />
+          <span
+            className={`flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.12em] ${
+              wsConnected ? "text-emerald-500" : "text-ink-muted"
             }`}
-          />
-          <span className={wsConnected ? "text-emerald-300" : "text-slate-400"}>
-            {wsConnected ? "WS LIVE" : "WS STANDBY"}
+          >
+            <Radio className={`h-3 w-3 ${wsConnected ? "animate-pulse" : ""}`} />
+            {wsConnected ? "live" : "standby"}
           </span>
         </div>
 
-        {lastCommandLabel && (
-          <div className="command-panel flex items-center gap-1.5 rounded-lg border-cyan-500/40 px-2.5 py-1.5 text-[11px] font-mono text-cyan-300">
-            <Sparkles className="h-3 w-3 text-cyan-400" />
-            <span>{lastCommandLabel}</span>
-          </div>
-        )}
+        <div className="pointer-events-auto flex items-center gap-0.5 rounded-xl border border-border-strong bg-surface/85 p-1 shadow-card backdrop-blur-md">
+          <HudButton
+            active={showFlights}
+            onClick={() => setShowFlights((v) => !v)}
+            title="Aircraft layer"
+          >
+            {showFlights ? (
+              <Eye className="h-3.5 w-3.5" />
+            ) : (
+              <EyeOff className="h-3.5 w-3.5" />
+            )}
+          </HudButton>
+          <HudButton
+            active={showVectors}
+            onClick={() => setShowVectors((v) => !v)}
+            title="Heading vectors"
+          >
+            <Activity className="h-3.5 w-3.5" />
+          </HudButton>
+          <HudButton
+            active={showStorms}
+            tone="ember"
+            onClick={() => setShowStorms((v) => !v)}
+            title="SIGMET polygons"
+          >
+            <CloudLightning className="h-3.5 w-3.5" />
+          </HudButton>
+
+          <span className="mx-0.5 h-4 w-px bg-border-subtle" />
+
+          <HudButton
+            active={is2D}
+            tone="neutral"
+            onClick={handleToggle2D3D}
+            title="Toggle 2D / 3D"
+          >
+            {is2D ? (
+              <Globe className="h-3.5 w-3.5" />
+            ) : (
+              <MapIcon className="h-3.5 w-3.5" />
+            )}
+          </HudButton>
+          <HudButton
+            active={autoRotate}
+            tone="emerald"
+            onClick={() => setAutoRotate((v) => !v)}
+            title="Orbital auto-rotate"
+          >
+            <Compass className="h-3.5 w-3.5" />
+          </HudButton>
+          <HudButton onClick={handleZoomIn} title="Zoom in">
+            <ZoomIn className="h-3.5 w-3.5" />
+          </HudButton>
+          <HudButton onClick={handleZoomOut} title="Zoom out">
+            <ZoomOut className="h-3.5 w-3.5" />
+          </HudButton>
+          <HudButton onClick={handleResetView} title="Reset view">
+            <RotateCcw className="h-3.5 w-3.5" />
+          </HudButton>
+        </div>
       </div>
 
-      {/* Top-Right HUD: Layer Toggles */}
-      <div className="absolute right-3 top-3 z-20 flex flex-wrap items-center gap-1.5">
-        <button
-          type="button"
-          onClick={() => setShowFlights((v) => !v)}
-          className={`command-panel flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-mono transition ${
-            showFlights
-              ? "border-cyan-500/50 text-cyan-300"
-              : "text-slate-500 hover:text-slate-300"
-          }`}
-          title="Toggle live aircraft markers"
-        >
-          {showFlights ? (
-            <Eye className="h-3 w-3" />
-          ) : (
-            <EyeOff className="h-3 w-3" />
-          )}
-          <span>AIRCRAFT</span>
-        </button>
+      {/* Last agent command */}
+      {lastCommandLabel && (
+        <div className="pointer-events-none absolute left-1/2 top-[56px] z-20 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-copper/35 bg-surface/90 px-3 py-1 shadow-card backdrop-blur-md">
+          <Sparkles className="h-3 w-3 text-copper" />
+          <span className="font-mono text-[9.5px] uppercase tracking-[0.14em] text-ink-primary">
+            {lastCommandLabel}
+          </span>
+        </div>
+      )}
 
-        <button
-          type="button"
-          onClick={() => setShowVectors((v) => !v)}
-          className={`command-panel flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-mono transition ${
-            showVectors
-              ? "border-cyan-500/50 text-cyan-300"
-              : "text-slate-500 hover:text-slate-300"
-          }`}
-          title="Toggle heading trajectory vectors"
-        >
-          <Activity className="h-3 w-3" />
-          <span>VECTORS</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setShowStorms((v) => !v)}
-          className={`command-panel flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-mono transition ${
-            showStorms
-              ? "border-amber-500/50 text-amber-300"
-              : "text-slate-500 hover:text-slate-300"
-          }`}
-          title="Toggle storm hazard polygons"
-        >
-          <CloudLightning className="h-3 w-3" />
-          <span>STORMS</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={handleToggle2D3D}
-          className="command-panel flex items-center gap-1.5 rounded-lg border-cyan-500/50 px-2.5 py-1.5 text-[11px] font-mono text-cyan-300 transition hover:bg-cyan-500/10"
-          title="Switch between Flat 2D Map and 3D Globe"
-        >
-          {is2D ? (
-            <>
-              <Globe className="h-3 w-3" />
-              <span>3D GLOBE</span>
-            </>
-          ) : (
-            <>
-              <MapIcon className="h-3 w-3" />
-              <span>2D MAP</span>
-            </>
-          )}
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setAutoRotate((v) => !v)}
-          className={`command-panel flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-mono transition ${
-            autoRotate
-              ? "border-emerald-500/50 text-emerald-300"
-              : "text-slate-400 hover:text-slate-200"
-          }`}
-          title="Toggle orbital auto-rotation"
-        >
-          <Compass className="h-3 w-3" />
-          <span>ORBIT</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={handleZoomIn}
-          className="command-panel flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-mono text-slate-300 transition hover:border-cyan-500/50 hover:text-cyan-300"
-          title="Zoom in"
-        >
-          <ZoomIn className="h-3.5 w-3.5" />
-        </button>
-
-        <button
-          type="button"
-          onClick={handleZoomOut}
-          className="command-panel flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-mono text-slate-300 transition hover:border-cyan-500/50 hover:text-cyan-300"
-          title="Zoom out"
-        >
-          <ZoomOut className="h-3.5 w-3.5" />
-        </button>
-
-        <button
-          type="button"
-          onClick={handleResetView}
-          className="command-panel flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-mono text-slate-300 transition hover:border-cyan-500/50 hover:text-cyan-300"
-          title="Reset camera & clear highlights"
-        >
-          <RotateCcw className="h-3 w-3" />
-          <span>RESET</span>
-        </button>
-      </div>
-
-      {/* Bottom-Left Legend */}
-      <div className="pointer-events-none absolute bottom-3 left-3 z-20 flex items-center gap-3 rounded-lg border border-slate-800/80 bg-slate-950/80 px-3 py-1.5 text-[10px] font-mono text-slate-400">
-        <span className="flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-cyan-400" />
-          Airborne
+      {/* Minimal Legend */}
+      <div className="pointer-events-none absolute bottom-3 left-3 z-20 flex items-center gap-3 rounded-lg border border-border-strong bg-surface/85 px-2.5 py-1 shadow-card backdrop-blur-md">
+        <span className="flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.12em] text-ink-secondary">
+          <span className="h-1.5 w-1.5 rounded-full bg-gold" /> airborne
         </span>
-        <span className="flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-orange-500" />
-          Highlighted
+        <span className="flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.12em] text-ink-secondary">
+          <span className="h-1.5 w-1.5 rounded-full bg-copper" /> selected
         </span>
-        <span className="flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-sm bg-red-500/80" />
-          SEV SIGMET
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-sm bg-amber-500/80" />
-          MOD SIGMET
+        <span className="flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.12em] text-ink-secondary">
+          <span className="h-1.5 w-1.5 rounded-sm bg-rose-500" /> severe
         </span>
       </div>
     </div>

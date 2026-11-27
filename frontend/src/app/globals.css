@@ -4,50 +4,213 @@
 
 @layer base {
   :root {
-    --background: 222.2 84% 4.9%;
-    --foreground: 210 40% 98%;
+    --bg-canvas: #f7f4ed;
+    --bg-surface: #ffffff;
+    --bg-elevated: #efeae0;
+    --text-primary: #191614;
+    --text-secondary: #4b443d;
+    --text-muted: #7a7167;
+    --accent: #c45a28;
+    --accent-hover: #a8481b;
+    --accent-soft: rgba(196, 90, 40, 0.1);
+    --accent-glow: rgba(196, 90, 40, 0.25);
+    --gold: #9a7432;
+    --gold-soft: rgba(154, 116, 50, 0.12);
+    --border-subtle: rgba(25, 22, 20, 0.09);
+    --border-strong: rgba(25, 22, 20, 0.18);
+    --shadow-color: rgba(25, 22, 20, 0.12);
+    --grid-line: rgba(25, 22, 20, 0.045);
+  }
+
+  .dark {
+    --bg-canvas: #060607;
+    --bg-surface: #0e0e10;
+    --bg-elevated: #17171a;
+    --text-primary: #f5f5f7;
+    --text-secondary: #c4c4cc;
+    --text-muted: #868690;
+    --accent: #e07a47;
+    --accent-hover: #ea8c5c;
+    --accent-soft: rgba(224, 122, 71, 0.13);
+    --accent-glow: rgba(224, 122, 71, 0.35);
+    --gold: #d4af63;
+    --gold-soft: rgba(212, 175, 99, 0.13);
+    --border-subtle: rgba(255, 255, 255, 0.08);
+    --border-strong: rgba(255, 255, 255, 0.16);
+    --shadow-color: rgba(0, 0, 0, 0.65);
+    --grid-line: rgba(255, 255, 255, 0.035);
   }
 
   * {
-    border-color: rgba(30, 41, 59, 0.8);
+    border-color: var(--border-subtle);
+  }
+
+  html {
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
   }
 
   body {
-    background-color: #020617;
-    color: #f1f5f9;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-feature-settings: "cv02", "cv03", "cv04", "ss01";
+    transition: background-color 0.25s ease, color 0.25s ease;
+  }
+
+  ::selection {
+    background: var(--accent-soft);
+    color: var(--accent);
   }
 }
 
-/* Custom Aerospace Command Center Scrollbars */
+@layer components {
+  .luxury-panel {
+    border-radius: 1rem;
+    border: 1px solid var(--border-subtle);
+    background-color: var(--bg-surface);
+    box-shadow: 0 12px 36px -20px var(--shadow-color);
+  }
+
+  .luxury-glass {
+    border-radius: 1rem;
+    border: 1px solid var(--border-subtle);
+    background-color: color-mix(in srgb, var(--bg-surface) 82%, transparent);
+    backdrop-filter: blur(18px);
+  }
+
+  .eyebrow {
+    font-family: var(--font-mono), monospace;
+    font-size: 10.5px;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+  }
+
+  .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.55rem;
+    border-radius: 0.75rem;
+    background: linear-gradient(135deg, var(--accent), var(--gold));
+    padding: 0.85rem 1.5rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: #ffffff;
+    box-shadow: 0 14px 32px -14px var(--accent-glow);
+    transition: transform 0.22s ease, box-shadow 0.22s ease, filter 0.22s ease;
+  }
+
+  .btn-primary:hover {
+    transform: translateY(-1.5px);
+    filter: brightness(1.06);
+    box-shadow: 0 20px 40px -14px var(--accent-glow);
+  }
+
+  .btn-ghost {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: 0.75rem;
+    border: 1px solid var(--border-strong);
+    background-color: var(--bg-surface);
+    padding: 0.85rem 1.35rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--text-primary);
+    transition: border-color 0.22s ease, background-color 0.22s ease, transform 0.22s ease;
+  }
+
+  .btn-ghost:hover {
+    border-color: var(--accent);
+    background-color: var(--accent-soft);
+    transform: translateY(-1px);
+  }
+}
+
+.bg-aviation-grid {
+  background-image:
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+  background-size: 56px 56px;
+}
+
+.text-shimmer-luxury {
+  background-image: linear-gradient(
+    110deg,
+    var(--accent) 0%,
+    var(--gold) 32%,
+    var(--text-primary) 52%,
+    var(--gold) 72%,
+    var(--accent) 100%
+  );
+  background-size: 220% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shimmer 9s linear infinite;
+}
+
+.reveal {
+  opacity: 0;
+}
+
+.reveal.in {
+  animation: fade-up 0.85s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.caret {
+  display: inline-block;
+  width: 6px;
+  height: 1em;
+  margin-left: 3px;
+  vertical-align: -2px;
+  border-radius: 1px;
+  background: var(--accent);
+  animation: caret-blink 1s steps(2, start) infinite;
+}
+
+@keyframes caret-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #020617;
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #1e293b;
+  background: var(--border-strong);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #334155;
+  background: var(--text-muted);
 }
 
-/* Subtle telemetry grid backdrop */
-.bg-telemetry-grid {
-  background-image:
-    linear-gradient(to right, rgba(34, 211, 238, 0.04) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(34, 211, 238, 0.04) 1px, transparent 1px);
-  background-size: 28px 28px;
+.recharts-surface {
+  overflow: visible;
 }
 
-/* Glassmorphism command panel */
-.command-panel {
-  background: rgba(9, 13, 22, 0.88);
-  backdrop-filter: blur(12px);
-  border: 1px solid rgba(30, 41, 59, 0.9);
+.recharts-cartesian-axis-tick-value {
+  font-family: var(--font-mono), monospace;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal,
+  .reveal.in,
+  .text-shimmer-luxury,
+  .animate-float,
+  .animate-flight-glide,
+  .animate-dash-flow {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
 }

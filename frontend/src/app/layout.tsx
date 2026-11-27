@@ -1,23 +1,33 @@
 import type { Metadata } from "next";
-import { Inter, JetBrains_Mono } from "next/font/google";
+import { JetBrains_Mono, Lora, Plus_Jakarta_Sans } from "next/font/google";
+import { ThemeProvider } from "@/components/ThemeProvider";
 import "./globals.css";
 
-const inter = Inter({
+const plusJakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
-  variable: "--font-inter",
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-sans",
+  display: "swap",
+});
+
+const lora = Lora({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  style: ["normal", "italic"],
+  variable: "--font-serif",
   display: "swap",
 });
 
 const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
-  variable: "--font-jetbrains-mono",
+  variable: "--font-mono",
   display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "AeroTwin Agent | AI Airspace Digital Twin & Command Center",
+  title: "AeroTwin — Autonomous Airspace Intelligence",
   description:
-    "Real-time 2D/3D airspace telemetry, weather hazard tracking, and multi-provider MCP AI command center.",
+    "Executive 3D airspace command center combining live ADS-B flight telemetry, NOAA SIGMET hazards, and an auditable spatial AI agent.",
 };
 
 export default function RootLayout({
@@ -26,9 +36,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${inter.variable} ${jetbrainsMono.variable} dark`}>
-      <body className="bg-slate-950 text-slate-100 font-sans antialiased selection:bg-cyan-500/30 selection:text-cyan-200 overflow-x-hidden">
-        {children}
+    <html
+      lang="en"
+      className={`${plusJakarta.variable} ${lora.variable} ${jetbrainsMono.variable}`}
+      suppressHydrationWarning
+    >
+      <body className="bg-canvas font-sans text-ink-primary antialiased">
+        <ThemeProvider>{children}</ThemeProvider>
       </body>
     </html>
   );
