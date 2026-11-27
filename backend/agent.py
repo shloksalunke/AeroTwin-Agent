@@ -21,35 +21,46 @@ import os
 import time
 from typing import Any, AsyncGenerator, Dict, List, Optional
 
+import httpx
 from dotenv import load_dotenv
-from sentence_transformers import SentenceTransformer
 
-from db import log_agent_audit, similarity_search
+from db import keyword_search_docs, log_agent_audit, similarity_search
 from mcp_server import geo_tool, globe_control_tool, sql_tool, viz_tool
 
 load_dotenv()
 logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
-# Embedding model (shared across calls, loaded once)
+# Embedding model (local if installed, else HuggingFace Inference API + keyword fallback)
 # ---------------------------------------------------------------------------
 _EMBEDDING_MODEL_NAME = os.getenv("EMBEDDING_MODEL", "all-MiniLM-L6-v2")
-_embedder: Optional[SentenceTransformer] = None
+_embedder: Optional[Any] = None
+_embedder_unavailable: bool = False
 _gemini_cooldown_until: float = 0.0
 
 
-def _get_embedder() -> SentenceTransformer:
-    global _embedder
+def _get_embedder() -> Optional[Any]:
+    global _embedder, _embedder_unavailable
+    if _embedder_unavailable:
+        return None
     if _embedder is None:
-        _embedder = SentenceTransformer(_EMBEDDING_MODEL_NAME)
+        try:
+            from sentence_transformers import SentenceTransformer
+
+            _embedder = SentenceTransformer(_EMBEDDING_MODEL_NAME)
+        except ImportError:
+            _embedder_unavailable = True
+            return None
     return _embedder
 
 
 def preload_embedder() -> None:
-    """Warm up the SentenceTransformer model in background at startup."""
+    """Warm up local SentenceTransformer if installed; no-op in lightweight cloud mode."""
     try:
-        _get_embedder()
-        logger.info("RAG embedder (%s) preloaded.", _EMBEDDING_MODEL_NAME)
+        if _get_embedder() is not None:
+            logger.info("RAG embedder (%s) preloaded.", _EMBEDDING_MODEL_NAME)
+        else:
+            logger.info("Lightweight RAG mode active (HF API + keyword fallback).")
     except Exception as exc:
         logger.warning("RAG embedder preload skipped: %s", exc)
 
@@ -160,12 +171,41 @@ def _sse(event_type: str, content: Any) -> str:
 # RAG: retrieve relevant aviation context
 # ---------------------------------------------------------------------------
 
-async def _rag_context(query: str) -> str:
-    """Return a string of relevant docs from aviation_docs via pgvector."""
+async def _embed_via_hf_api(text: str) -> Optional[List[float]]:
+    """Fetch a 384-dim all-MiniLM-L6-v2 embedding from HuggingFace Inference API (0 MB RAM)."""
+    url = f"https://router.huggingface.co/hf-inference/models/sentence-transformers/{_EMBEDDING_MODEL_NAME}/pipeline/feature-extraction"
+    headers = {"Content-Type": "application/json"}
+    hf_token = os.getenv("HF_TOKEN")
+    if hf_token:
+        headers["Authorization"] = f"Bearer {hf_token}"
     try:
+        async with httpx.AsyncClient(timeout=4.0) as client:
+            resp = await client.post(url, json={"inputs": text}, headers=headers)
+            if resp.status_code != 200:
+                return None
+            data = resp.json()
+            if isinstance(data, list) and len(data) == 384 and isinstance(data[0], (int, float)):
+                return [float(x) for x in data]
+            if isinstance(data, list) and data and isinstance(data[0], list) and len(data[0]) == 384:
+                return [float(x) for x in data[0]]
+    except Exception:
+        return None
+    return None
+
+
+async def _rag_context(query: str) -> str:
+    """Return a string of relevant docs from aviation_docs via pgvector or keyword fallback."""
+    try:
+        emb: Optional[List[float]] = None
         embedder = _get_embedder()
-        emb = embedder.encode(query).tolist()
-        docs = await similarity_search(emb, top_k=4)
+        if embedder is not None:
+            emb = embedder.encode(query).tolist()
+        else:
+            emb = await _embed_via_hf_api(query)
+
+        docs = await similarity_search(emb, top_k=4) if emb else []
+        if not docs:
+            docs = await keyword_search_docs(query, top_k=4)
         if not docs:
             return ""
         snippets = [

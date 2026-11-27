@@ -350,7 +350,11 @@ async def backfill_rag_embeddings() -> int:
             if not rows:
                 return 0
 
-            from sentence_transformers import SentenceTransformer
+            try:
+                from sentence_transformers import SentenceTransformer
+            except ImportError:
+                logger.info("Skipping RAG embedding backfill (sentence-transformers not installed).")
+                return 0
 
             model_name = os.getenv("EMBEDDING_MODEL", "all-MiniLM-L6-v2")
             embedder = SentenceTransformer(model_name)

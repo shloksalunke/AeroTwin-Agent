@@ -143,6 +143,29 @@ async def similarity_search(
     return [dict(row) for row in rows]
 
 
+async def keyword_search_docs(
+    query: str,
+    top_k: int = 4,
+) -> List[Dict[str, Any]]:
+    """Lightweight keyword fallback over aviation_docs when vector embeddings are unavailable."""
+    words = [w.strip(".,?!:;()[]\"'") for w in query.split() if len(w.strip(".,?!:;()[]\"'")) >= 3]
+    if not words:
+        return []
+    patterns = [f"%{w}%" for w in words[:6]]
+    sql = """
+        SELECT id, doc_type, title, content, source, 0.5 AS similarity
+        FROM   aviation_docs
+        WHERE  content ILIKE ANY($1::text[])
+            OR title   ILIKE ANY($1::text[])
+        ORDER  BY id DESC
+        LIMIT  $2;
+    """
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        rows = await conn.fetch(sql, patterns, top_k)
+    return [dict(row) for row in rows]
+
+
 # ---------------------------------------------------------------------------
 # Audit-log helper
 # ---------------------------------------------------------------------------
