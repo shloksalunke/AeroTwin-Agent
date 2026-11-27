@@ -3,22 +3,20 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
-  Bot,
+  ArrowUp,
+  BrainCircuit,
   Check,
   ChevronDown,
-  ChevronRight,
   Cpu,
   Eye,
   EyeOff,
   KeyRound,
   Loader2,
   Pencil,
-  Send,
+  Settings2,
   Sparkles,
   Square,
   Terminal,
-  User,
-  Wrench,
   X,
 } from "lucide-react";
 import type {
@@ -39,12 +37,30 @@ const QUICK_PROMPTS = [
   "Show altitude distribution of airborne flights",
 ];
 
-function renderInlineMarkdown(text: string): React.ReactNode[] {
-  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+const TOOL_LABELS: Record<string, string> = {
+  sql_tool: "SQL query",
+  geo_tool: "Spatial query",
+  viz_tool: "Chart builder",
+  globe_control_tool: "Globe control",
+};
+
+function toolLabel(name: string): string {
+  return TOOL_LABELS[name] ?? name.replace(/_/g, " ");
+}
+
+/* ------------------------------------------------------------------ */
+/* Markdown rendering                                                  */
+/* ------------------------------------------------------------------ */
+
+function renderInline(text: string): React.ReactNode[] {
+  const parts = text.split(
+    /(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\([^)\s]+\)|\*[^*\n]+\*)/g
+  );
+
   return parts.map((part, idx) => {
     if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
       return (
-        <strong key={idx} className="font-semibold text-slate-50">
+        <strong key={idx} className="font-semibold text-white">
           {part.slice(2, -2)}
         </strong>
       );
@@ -53,10 +69,31 @@ function renderInlineMarkdown(text: string): React.ReactNode[] {
       return (
         <code
           key={idx}
-          className="rounded bg-slate-800/90 px-1 py-0.5 font-mono text-[11px] text-cyan-300"
+          className="rounded bg-white/[0.06] px-1 py-0.5 font-mono text-[11px] text-ice"
         >
           {part.slice(1, -1)}
         </code>
+      );
+    }
+    const link = part.match(/^\[([^\]]+)\]\(([^)\s]+)\)$/);
+    if (link) {
+      return (
+        <a
+          key={idx}
+          href={link[2]}
+          target="_blank"
+          rel="noreferrer"
+          className="text-ice underline decoration-ice/30 underline-offset-2 transition hover:decoration-ice"
+        >
+          {link[1]}
+        </a>
+      );
+    }
+    if (part.startsWith("*") && part.endsWith("*") && part.length > 2) {
+      return (
+        <em key={idx} className="italic text-slate-300">
+          {part.slice(1, -1)}
+        </em>
       );
     }
     return <React.Fragment key={idx}>{part}</React.Fragment>;
@@ -69,15 +106,21 @@ function FormattedMessage({ content }: { content: string }) {
   let i = 0;
 
   while (i < lines.length) {
-    const line = lines[i].trimEnd();
-    const trimmed = line.trim();
+    const trimmed = lines[i].trim();
 
     if (!trimmed) {
       i++;
       continue;
     }
 
-    // Fenced code block (```...```)
+    // Horizontal rule
+    if (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
+      blocks.push(<hr key={`hr-${i}`} className="my-3 border-white/[0.08]" />);
+      i++;
+      continue;
+    }
+
+    // Fenced code block
     if (trimmed.startsWith("```")) {
       const codeLines: string[] = [];
       i++;
@@ -89,7 +132,7 @@ function FormattedMessage({ content }: { content: string }) {
       blocks.push(
         <pre
           key={`code-${i}`}
-          className="my-2 overflow-x-auto rounded-lg border border-slate-800 bg-slate-950/90 p-2.5 font-mono text-[11px] text-cyan-200"
+          className="my-2 overflow-x-auto rounded-lg border border-white/[0.08] bg-ink-950/80 p-2.5 font-mono text-[11px] leading-relaxed text-ice"
         >
           <code>{codeLines.join("\n")}</code>
         </pre>
@@ -113,7 +156,7 @@ function FormattedMessage({ content }: { content: string }) {
           .map((c) => c.trim());
 
       const headers = parseRow(trimmed);
-      i += 2; // skip header + separator
+      i += 2;
       const rows: string[][] = [];
       while (i < lines.length && lines[i].trim().startsWith("|")) {
         rows.push(parseRow(lines[i]));
@@ -123,24 +166,30 @@ function FormattedMessage({ content }: { content: string }) {
       blocks.push(
         <div
           key={`tbl-${i}`}
-          className="my-2 overflow-x-auto rounded-lg border border-slate-800 bg-slate-950/70"
+          className="my-2 overflow-x-auto rounded-lg border border-white/[0.08] bg-ink-950/50"
         >
-          <table className="w-full text-left font-mono text-[11px]">
-            <thead className="border-b border-slate-800 bg-slate-900/90 text-cyan-300">
+          <table className="w-full text-left">
+            <thead className="border-b border-white/[0.08] bg-white/[0.03]">
               <tr>
                 {headers.map((h, hi) => (
-                  <th key={hi} className="px-2.5 py-1.5 font-semibold">
+                  <th
+                    key={hi}
+                    className="px-2.5 py-1.5 font-mono text-[9px] font-medium uppercase tracking-[0.12em] text-ice/80"
+                  >
                     {h}
                   </th>
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/60">
+            <tbody>
               {rows.map((row, ri) => (
-                <tr key={ri} className="hover:bg-slate-900/50">
+                <tr
+                  key={ri}
+                  className="border-b border-white/[0.04] last:border-0 hover:bg-white/[0.02]"
+                >
                   {row.map((cell, ci) => (
-                    <td key={ci} className="px-2.5 py-1.5 text-slate-300">
-                      {renderInlineMarkdown(cell)}
+                    <td key={ci} className="px-2.5 py-1.5 text-[11.5px] text-slate-300">
+                      {renderInline(cell)}
                     </td>
                   ))}
                 </tr>
@@ -152,15 +201,33 @@ function FormattedMessage({ content }: { content: string }) {
       continue;
     }
 
+    // Blockquote
+    if (trimmed.startsWith(">")) {
+      const quote: string[] = [];
+      while (i < lines.length && lines[i].trim().startsWith(">")) {
+        quote.push(lines[i].trim().replace(/^>\s?/, ""));
+        i++;
+      }
+      blocks.push(
+        <blockquote
+          key={`q-${i}`}
+          className="my-2 border-l-2 border-jet/40 bg-white/[0.02] py-1.5 pl-3 text-[12px] text-slate-400"
+        >
+          {renderInline(quote.join(" "))}
+        </blockquote>
+      );
+      continue;
+    }
+
     // Headings
-    const headingMatch = trimmed.match(/^(#{1,3})\s+(.+)$/);
-    if (headingMatch) {
+    const heading = trimmed.match(/^(#{1,4})\s+(.+)$/);
+    if (heading) {
       blocks.push(
         <h4
           key={`h-${i}`}
-          className="mt-2 mb-1 font-mono text-[11px] font-bold uppercase tracking-wider text-cyan-300 first:mt-0"
+          className="mb-1 mt-3 font-display text-[12px] font-semibold tracking-tight text-white first:mt-0"
         >
-          {renderInlineMarkdown(headingMatch[2])}
+          {renderInline(heading[2])}
         </h4>
       );
       i++;
@@ -175,11 +242,11 @@ function FormattedMessage({ content }: { content: string }) {
         i++;
       }
       blocks.push(
-        <ul key={`ul-${i}`} className="my-1.5 space-y-1 pl-1">
+        <ul key={`ul-${i}`} className="my-1.5 space-y-1">
           {items.map((item, idx) => (
-            <li key={idx} className="flex items-start gap-2 text-slate-200">
-              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-cyan-400" />
-              <span>{renderInlineMarkdown(item)}</span>
+            <li key={idx} className="flex gap-2 text-[12.5px] leading-relaxed text-slate-300">
+              <span className="mt-[7px] h-1 w-1 shrink-0 rounded-full bg-jet/80" />
+              <span>{renderInline(item)}</span>
             </li>
           ))}
         </ul>
@@ -195,13 +262,11 @@ function FormattedMessage({ content }: { content: string }) {
         i++;
       }
       blocks.push(
-        <ol key={`ol-${i}`} className="my-1.5 space-y-1 pl-1">
+        <ol key={`ol-${i}`} className="my-1.5 space-y-1">
           {items.map((item, idx) => (
-            <li key={idx} className="flex items-start gap-2 text-slate-200">
-              <span className="font-mono text-[11px] font-semibold text-cyan-400">
-                {idx + 1}.
-              </span>
-              <span>{renderInlineMarkdown(item)}</span>
+            <li key={idx} className="flex gap-2 text-[12.5px] leading-relaxed text-slate-300">
+              <span className="font-mono text-[10.5px] text-jet/80">{idx + 1}.</span>
+              <span>{renderInline(item)}</span>
             </li>
           ))}
         </ol>
@@ -209,17 +274,21 @@ function FormattedMessage({ content }: { content: string }) {
       continue;
     }
 
-    // Regular paragraph
+    // Paragraph
     blocks.push(
-      <p key={`p-${i}`} className="my-1 text-slate-200 first:mt-0 last:mb-0">
-        {renderInlineMarkdown(trimmed)}
+      <p key={`p-${i}`} className="my-1 text-[12.5px] leading-relaxed text-slate-300 first:mt-0 last:mb-0">
+        {renderInline(trimmed)}
       </p>
     );
     i++;
   }
 
-  return <div className="space-y-1 break-words">{blocks}</div>;
+  return <div className="break-words">{blocks}</div>;
 }
+
+/* ------------------------------------------------------------------ */
+/* Panel                                                               */
+/* ------------------------------------------------------------------ */
 
 interface ChatPanelProps {
   provider: LLMProvider;
@@ -238,25 +307,14 @@ export default function ChatPanel({
   onGlobeCommand,
   onChartConfig,
 }: ChatPanelProps) {
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      id: "welcome-msg",
-      role: "assistant",
-      content:
-        "AeroTwin MCP Command Agent online. Query live airspace telemetry, run spatial storm-intersection checks, generate analytics charts, or control the 3D globe.",
-      timestamp: new Date().toLocaleTimeString([], {
-        hour: "2-digit",
-        minute: "2-digit",
-      }),
-    },
-  ]);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [isStreaming, setIsStreaming] = useState(false);
   const [showKey, setShowKey] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
-  const [expandedThinking, setExpandedThinking] = useState<
-    Record<string, boolean>
-  >({});
+  const [expandedThinking, setExpandedThinking] = useState<Record<string, boolean>>(
+    {}
+  );
   const [editingMsgId, setEditingMsgId] = useState<string | null>(null);
   const [editingText, setEditingText] = useState("");
 
@@ -335,7 +393,6 @@ export default function ChatPanel({
     const controller = new AbortController();
     abortRef.current = controller;
 
-    // Build multi-turn history from existing messages (user + assistant text only)
     const history = sourceMessages
       .filter((m) => m.role === "user" || (m.role === "assistant" && m.content))
       .map((m) => ({ role: m.role, content: m.content }));
@@ -447,7 +504,6 @@ export default function ChatPanel({
                   })
                 );
 
-                // Dispatch viz_tool output to AnalyticsDashboard
                 if (toolName === "viz_tool" && rawResult) {
                   try {
                     const parsed =
@@ -515,7 +571,6 @@ export default function ChatPanel({
         }
       }
 
-      // Ensure streaming flag is cleared on stream end
       setMessages((prev) =>
         prev.map((m) =>
           m.id === assistantId ? { ...m, isStreaming: false } : m
@@ -530,8 +585,8 @@ export default function ChatPanel({
                   ...m,
                   isStreaming: false,
                   content: m.content
-                    ? `${m.content}\n\n*(Paused by operator)*`
-                    : "*(Response paused by operator)*",
+                    ? `${m.content}\n\n*(paused by operator)*`
+                    : "*(response paused by operator)*",
                   toolCalls: (m.toolCalls ?? []).map((tc) =>
                     tc.status === "running" ? { ...tc, status: "completed" } : tc
                   ),
@@ -543,7 +598,7 @@ export default function ChatPanel({
         const errMessage =
           err instanceof Error
             ? err.message
-            : "Unable to reach AeroTwin MCP backend at http://localhost:8000";
+            : "Unable to reach the AeroTwin backend";
         setMessages((prev) =>
           prev.map((m) =>
             m.id === assistantId
@@ -570,73 +625,78 @@ export default function ChatPanel({
   };
 
   return (
-    <div className="flex h-full flex-col rounded-xl border border-slate-800/90 bg-slate-950/95">
-      {/* Chat Header & Provider Controls */}
-      <div className="border-b border-slate-800/90 px-4 py-3">
+    <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-white/[0.07] bg-ink-900/70 backdrop-blur-sm">
+      {/* Header */}
+      <div className="shrink-0 border-b border-white/[0.06] px-4 py-3">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-cyan-500/15 border border-cyan-500/40">
-              <Bot className="h-4 w-4 text-cyan-400" />
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-jet/25 to-agent/25 ring-1 ring-white/10">
+              <Sparkles className="h-4 w-4 text-ice" strokeWidth={1.9} />
+              <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-ink-900 bg-emerald-400" />
             </div>
-            <div>
-              <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-slate-100">
-                MCP AI Copilot
+            <div className="min-w-0">
+              <h2 className="truncate font-display text-[13px] font-semibold tracking-tight text-white">
+                AeroTwin Agent
               </h2>
-              <p className="font-mono text-[10px] text-slate-400">
-                Hybrid RAG + Spatial & Viz Tools
+              <p className="truncate font-mono text-[8.5px] uppercase tracking-[0.2em] text-slate-500">
+                spatial reasoning · 4 tools
               </p>
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setShowSettings((v) => !v)}
-            className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1 font-mono text-[10px] transition ${
-              showSettings || apiKey
-                ? "border-cyan-500/50 bg-cyan-500/10 text-cyan-300"
-                : "border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-600"
-            }`}
-          >
-            <KeyRound className="h-3 w-3" />
-            <span>{provider.toUpperCase()}</span>
-          </button>
+          <div className="flex items-center gap-1.5">
+            <span className="hidden rounded-md border border-white/10 bg-white/[0.03] px-2 py-1 font-mono text-[9px] uppercase tracking-[0.14em] text-slate-400 sm:inline">
+              {provider}
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowSettings((v) => !v)}
+              className={`flex h-7 w-7 items-center justify-center rounded-lg border transition ${
+                showSettings || apiKey
+                  ? "border-jet/40 bg-jet/10 text-jet"
+                  : "border-white/10 text-slate-400 hover:border-white/20 hover:text-slate-200"
+              }`}
+              title="Provider & key"
+            >
+              <Settings2 className="h-3.5 w-3.5" />
+            </button>
+          </div>
         </div>
 
-        {/* Collapsible Runtime Provider & API Key Bar */}
+        {/* Collapsible settings */}
         {showSettings && (
-          <div className="mt-3 flex flex-col gap-2 rounded-lg border border-slate-800 bg-slate-900/80 p-2.5">
+          <div className="mt-3 animate-slide-in rounded-xl border border-white/[0.07] bg-white/[0.02] p-2.5">
             <div className="flex items-center justify-between gap-2">
-              <label className="font-mono text-[10px] uppercase text-slate-400 flex items-center gap-1">
-                <Cpu className="h-3 w-3 text-cyan-400" />
-                LLM Provider
+              <label className="flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.16em] text-slate-500">
+                <Cpu className="h-3 w-3 text-jet" /> provider
               </label>
               <select
                 value={provider}
                 onChange={(e) => onProviderChange(e.target.value as LLMProvider)}
-                className="rounded border border-slate-700 bg-slate-950 px-2 py-1 font-mono text-[11px] text-slate-200 focus:border-cyan-500 focus:outline-none"
+                className="rounded-md border border-white/10 bg-ink-950 px-2 py-1 font-mono text-[10.5px] text-slate-200 focus:border-jet/50 focus:outline-none"
               >
-                <option value="gemini">Gemini (Primary)</option>
-                <option value="groq">Groq (Fallback)</option>
+                <option value="gemini">Gemini (primary)</option>
+                <option value="groq">Groq (fallback)</option>
               </select>
             </div>
 
-            <div className="flex flex-col gap-1">
-              <label className="font-mono text-[10px] uppercase text-slate-400">
-                Runtime API Key (Optional if set in backend .env)
+            <div className="mt-2.5">
+              <label className="flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.16em] text-slate-500">
+                <KeyRound className="h-3 w-3 text-jet" /> session key
               </label>
-              <div className="relative flex items-center">
+              <div className="relative mt-1.5">
                 <input
                   type={showKey ? "text" : "password"}
                   value={apiKey}
                   onChange={(e) => onApiKeyChange(e.target.value)}
-                  placeholder={`Enter ${provider.toUpperCase()} API key (session only)...`}
-                  className="w-full rounded border border-slate-700 bg-slate-950 py-1.5 pl-2.5 pr-8 font-mono text-[11px] text-slate-200 placeholder:text-slate-600 focus:border-cyan-500 focus:outline-none"
+                  placeholder={`${provider} key — optional if set in .env`}
+                  className="w-full rounded-md border border-white/10 bg-ink-950 py-1.5 pl-2.5 pr-8 font-mono text-[10.5px] text-slate-200 placeholder:text-slate-600 focus:border-jet/50 focus:outline-none"
                 />
                 <button
                   type="button"
                   onClick={() => setShowKey((v) => !v)}
-                  className="absolute right-2 text-slate-400 hover:text-slate-200"
-                  title={showKey ? "Hide API key" : "Show API key"}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 transition hover:text-slate-200"
+                  title={showKey ? "Hide key" : "Show key"}
                 >
                   {showKey ? (
                     <EyeOff className="h-3.5 w-3.5" />
@@ -650,225 +710,286 @@ export default function ChatPanel({
         )}
       </div>
 
-      {/* Messages Feed */}
-      <div className="flex-1 space-y-3 overflow-y-auto p-3.5">
-        {messages.map((msg) => {
-          const isUser = msg.role === "user";
-          const hasThinking = msg.thinking && msg.thinking.length > 0;
-          const isThinkingOpen = !!expandedThinking[msg.id];
-
-          return (
-            <div
-              key={msg.id}
-              className={`flex flex-col gap-1.5 ${
-                isUser ? "items-end" : "items-start"
-              }`}
-            >
-              <div className="flex items-center gap-1.5 font-mono text-[10px] text-slate-500">
-                {isUser ? (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => handleStartEdit(msg)}
-                      className="rounded p-0.5 text-slate-500 transition hover:bg-slate-800 hover:text-cyan-300"
-                      title="Edit & resend prompt"
-                    >
-                      <Pencil className="h-2.5 w-2.5" />
-                    </button>
-                    <span>OPERATOR</span>
-                    <User className="h-3 w-3 text-slate-400" />
-                  </>
-                ) : (
-                  <>
-                    <Bot className="h-3 w-3 text-cyan-400" />
-                    <span className="text-cyan-400">AEROTWIN</span>
-                    {msg.provider && (
-                      <span className="rounded bg-slate-800 px-1 py-0.2 text-[9px] uppercase text-slate-400">
-                        {msg.provider}
-                      </span>
-                    )}
-                  </>
-                )}
-                <span>• {msg.timestamp}</span>
-              </div>
-
-              <div
-                className={`max-w-[95%] rounded-xl px-3.5 py-2.5 text-xs leading-relaxed ${
-                  isUser
-                    ? "bg-cyan-600/20 border border-cyan-500/40 text-slate-100"
-                    : "bg-slate-900/90 border border-slate-800 text-slate-200 w-full"
-                }`}
-              >
-                {/* Collapsible Thinking Trace */}
-                {hasThinking && (
-                  <div className="mb-2 rounded-lg border border-slate-800 bg-slate-950/70">
-                    <button
-                      type="button"
-                      onClick={() => toggleThinking(msg.id)}
-                      className="flex w-full items-center justify-between px-2.5 py-1.5 font-mono text-[10px] text-slate-400 hover:text-slate-200"
-                    >
-                      <span className="flex items-center gap-1.5">
-                        <Terminal className="h-3 w-3 text-indigo-400" />
-                        Agent Reasoning ({msg.thinking!.length} steps)
-                      </span>
-                      {isThinkingOpen ? (
-                        <ChevronDown className="h-3 w-3" />
-                      ) : (
-                        <ChevronRight className="h-3 w-3" />
-                      )}
-                    </button>
-                    {isThinkingOpen && (
-                      <div className="border-t border-slate-800/80 px-2.5 py-2 space-y-1 font-mono text-[10px] text-slate-400">
-                        {msg.thinking!.map((t, i) => (
-                          <div key={i} className="leading-snug">
-                            → {t}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* Tool Call Badges */}
-                {msg.toolCalls && msg.toolCalls.length > 0 && (
-                  <div className="mb-2.5 flex flex-wrap gap-1.5">
-                    {msg.toolCalls.map((tc) => (
-                      <div
-                        key={tc.id}
-                        className={`flex items-center gap-1.5 rounded-md border px-2 py-1 font-mono text-[10px] ${
-                          tc.status === "running"
-                            ? "border-amber-500/40 bg-amber-500/10 text-amber-300"
-                            : "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
-                        }`}
-                        title={
-                          tc.args ? JSON.stringify(tc.args, null, 2) : tc.tool
-                        }
-                      >
-                        {tc.status === "running" ? (
-                          <Loader2 className="h-2.5 w-2.5 animate-spin" />
-                        ) : (
-                          <Wrench className="h-2.5 w-2.5" />
-                        )}
-                        <span>{tc.tool}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {/* Answer / Message Content (with inline edit for user messages) */}
-                {isUser && editingMsgId === msg.id ? (
-                  <div className="flex flex-col gap-2 min-w-[220px]">
-                    <textarea
-                      rows={2}
-                      value={editingText}
-                      onChange={(e) => setEditingText(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" && !e.shiftKey) {
-                          e.preventDefault();
-                          handleSaveEdit(msg.id);
-                        } else if (e.key === "Escape") {
-                          setEditingMsgId(null);
-                        }
-                      }}
-                      autoFocus
-                      className="w-full resize-none rounded-lg border border-cyan-500/50 bg-slate-950/90 p-2 text-xs text-slate-100 focus:outline-none"
-                    />
-                    <div className="flex justify-end gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setEditingMsgId(null)}
-                        className="flex items-center gap-1 rounded border border-slate-700 px-2 py-0.5 font-mono text-[10px] text-slate-300 hover:bg-slate-800"
-                      >
-                        <X className="h-2.5 w-2.5" />
-                        Cancel
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleSaveEdit(msg.id)}
-                        disabled={!editingText.trim()}
-                        className="flex items-center gap-1 rounded bg-cyan-500 px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-950 hover:bg-cyan-400 disabled:opacity-50"
-                      >
-                        <Check className="h-2.5 w-2.5" />
-                        Save & Resend
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  msg.content && <FormattedMessage content={msg.content} />
-                )}
-
-                {msg.isStreaming && !msg.content && !msg.error && (
-                  <div className="flex items-center gap-2 font-mono text-[11px] text-cyan-400">
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    <span>Synthesizing telemetry & RAG context...</span>
-                  </div>
-                )}
-
-                {msg.error && (
-                  <div className="mt-2 flex items-start gap-2 rounded-lg border border-red-500/40 bg-red-950/40 p-2 font-mono text-[11px] text-red-300">
-                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-400" />
-                    <span>{msg.error}</span>
-                  </div>
-                )}
-              </div>
+      {/* Messages */}
+      <div className="min-h-0 flex-1 overflow-y-auto px-3.5 py-4">
+        {messages.length === 0 && (
+          <div className="flex h-full flex-col justify-center">
+            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-jet/20 to-agent/20 ring-1 ring-white/10">
+              <BrainCircuit className="h-5 w-5 text-ice" strokeWidth={1.8} />
             </div>
-          );
-        })}
-        <div ref={messagesEndRef} />
+            <h3 className="mt-4 text-center font-display text-[15px] font-semibold tracking-tight text-white">
+              Ask the airspace anything
+            </h3>
+            <p className="mx-auto mt-1.5 max-w-[240px] text-center text-[11.5px] leading-relaxed text-slate-500">
+              The agent reads live telemetry, checks storm geometry and can drive the
+              globe or build a chart.
+            </p>
+
+            <div className="mt-5 space-y-1.5">
+              {QUICK_PROMPTS.slice(0, 3).map((prompt) => (
+                <button
+                  key={prompt}
+                  type="button"
+                  onClick={() => sendMessage(prompt)}
+                  className="group flex w-full items-center justify-between gap-2 rounded-xl border border-white/[0.07] bg-white/[0.02] px-3 py-2.5 text-left transition hover:border-jet/30 hover:bg-jet/[0.05]"
+                >
+                  <span className="text-[11.5px] text-slate-300 group-hover:text-white">
+                    {prompt}
+                  </span>
+                  <ArrowUp className="h-3.5 w-3.5 shrink-0 rotate-45 text-slate-600 transition group-hover:text-jet" />
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <div className="space-y-5">
+          {messages.map((msg) => {
+            const isUser = msg.role === "user";
+            const steps = msg.thinking ?? [];
+            const hasThinking = steps.length > 0;
+            const thinkingOpen = expandedThinking[msg.id] ?? !!msg.isStreaming;
+
+            return (
+              <div key={msg.id} className="animate-slide-in">
+                {/* Author line */}
+                <div
+                  className={`mb-1.5 flex items-center gap-1.5 ${
+                    isUser ? "justify-end" : "justify-start"
+                  }`}
+                >
+                  {isUser ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => handleStartEdit(msg)}
+                        className="rounded p-0.5 text-slate-600 transition hover:text-ice"
+                        title="Edit & resend"
+                      >
+                        <Pencil className="h-2.5 w-2.5" />
+                      </button>
+                      <span className="font-mono text-[8.5px] uppercase tracking-[0.18em] text-slate-500">
+                        operator
+                      </span>
+                      <span className="font-mono text-[8.5px] text-slate-700">
+                        {msg.timestamp}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="flex h-4 w-4 items-center justify-center rounded bg-gradient-to-br from-jet/25 to-agent/25">
+                        <Sparkles className="h-2.5 w-2.5 text-ice" />
+                      </span>
+                      <span className="font-mono text-[8.5px] uppercase tracking-[0.18em] text-ice/80">
+                        aerotwin
+                      </span>
+                      <span className="font-mono text-[8.5px] text-slate-700">
+                        {msg.timestamp}
+                      </span>
+                    </>
+                  )}
+                </div>
+
+                {/* Body */}
+                <div
+                  className={
+                    isUser
+                      ? "ml-auto max-w-[92%] rounded-2xl rounded-tr-sm border border-jet/25 bg-jet/[0.09] px-3.5 py-2.5"
+                      : "w-full rounded-2xl border border-white/[0.07] bg-white/[0.025] px-3.5 py-3"
+                  }
+                >
+                  {/* Reasoning trace */}
+                  {hasThinking && (
+                    <div className="mb-2.5 overflow-hidden rounded-xl border border-white/[0.07] bg-ink-950/50">
+                      <button
+                        type="button"
+                        onClick={() => toggleThinking(msg.id)}
+                        className="flex w-full items-center justify-between gap-2 px-2.5 py-2"
+                      >
+                        <span className="flex items-center gap-1.5">
+                          <Terminal
+                            className={`h-3 w-3 text-agent ${
+                              msg.isStreaming ? "animate-pulse" : ""
+                            }`}
+                          />
+                          <span className="font-mono text-[9px] uppercase tracking-[0.16em] text-slate-400">
+                            {msg.isStreaming ? "reasoning" : "thought process"}
+                          </span>
+                          <span className="rounded bg-white/[0.06] px-1 font-mono text-[8.5px] text-slate-500">
+                            {steps.length}
+                          </span>
+                        </span>
+                        <ChevronDown
+                          className={`h-3 w-3 text-slate-500 transition-transform ${
+                            thinkingOpen ? "rotate-180" : ""
+                          }`}
+                        />
+                      </button>
+
+                      {thinkingOpen && (
+                        <div className="max-h-[220px] overflow-y-auto border-t border-white/[0.06] px-3 py-2.5">
+                          <div className="relative space-y-2.5 border-l border-white/10 pl-3">
+                            {steps.map((step, idx) => (
+                              <div key={idx} className="relative">
+                                <span className="absolute -left-[16.5px] top-[5px] h-1.5 w-1.5 rounded-full bg-agent/70 ring-2 ring-ink-950" />
+                                <p className="font-mono text-[10.5px] leading-relaxed text-slate-400">
+                                  {step}
+                                </p>
+                              </div>
+                            ))}
+                            {msg.isStreaming && (
+                              <div className="relative">
+                                <span className="absolute -left-[16.5px] top-[5px] h-1.5 w-1.5 animate-pulse rounded-full bg-jet ring-2 ring-ink-950" />
+                                <p className="font-mono text-[10.5px] text-jet/70">
+                                  working…
+                                </p>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Tool calls */}
+                  {msg.toolCalls && msg.toolCalls.length > 0 && (
+                    <div className="mb-2.5 flex flex-wrap gap-1.5">
+                      {msg.toolCalls.map((tc) => (
+                        <span
+                          key={tc.id}
+                          title={tc.args ? JSON.stringify(tc.args, null, 2) : tc.tool}
+                          className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-1 font-mono text-[9px] uppercase tracking-[0.1em] ${
+                            tc.status === "running"
+                              ? "border-amber-400/30 bg-amber-400/[0.08] text-amber-200"
+                              : "border-emerald-400/25 bg-emerald-400/[0.06] text-emerald-200"
+                          }`}
+                        >
+                          {tc.status === "running" ? (
+                            <Loader2 className="h-2.5 w-2.5 animate-spin" />
+                          ) : (
+                            <Check className="h-2.5 w-2.5" />
+                          )}
+                          {toolLabel(tc.tool)}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Content */}
+                  {isUser && editingMsgId === msg.id ? (
+                    <div className="flex min-w-[220px] flex-col gap-2">
+                      <textarea
+                        rows={2}
+                        value={editingText}
+                        onChange={(e) => setEditingText(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" && !e.shiftKey) {
+                            e.preventDefault();
+                            handleSaveEdit(msg.id);
+                          } else if (e.key === "Escape") {
+                            setEditingMsgId(null);
+                          }
+                        }}
+                        autoFocus
+                        className="w-full resize-none rounded-lg border border-jet/40 bg-ink-950/80 p-2 text-[12px] text-slate-100 focus:outline-none"
+                      />
+                      <div className="flex justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setEditingMsgId(null)}
+                          className="flex items-center gap-1 rounded-md border border-white/10 px-2 py-1 font-mono text-[9px] uppercase tracking-[0.12em] text-slate-400 hover:text-slate-200"
+                        >
+                          <X className="h-2.5 w-2.5" /> cancel
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleSaveEdit(msg.id)}
+                          disabled={!editingText.trim()}
+                          className="flex items-center gap-1 rounded-md bg-jet px-2 py-1 font-mono text-[9px] font-semibold uppercase tracking-[0.12em] text-ink-950 hover:bg-ice disabled:opacity-40"
+                        >
+                          <Check className="h-2.5 w-2.5" /> resend
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    msg.content && (
+                      <div className={isUser ? "text-[12.5px] leading-relaxed text-slate-100" : ""}>
+                        {isUser ? (
+                          <p className="whitespace-pre-wrap">{msg.content}</p>
+                        ) : (
+                          <FormattedMessage content={msg.content} />
+                        )}
+                        {msg.isStreaming && <span className="caret" />}
+                      </div>
+                    )
+                  )}
+
+                  {/* Thinking skeleton */}
+                  {msg.isStreaming && !msg.content && !msg.error && !hasThinking && (
+                    <div className="flex items-center gap-2">
+                      <span className="flex gap-1">
+                        <span className="h-1 w-1 animate-bounce rounded-full bg-jet [animation-delay:-0.2s]" />
+                        <span className="h-1 w-1 animate-bounce rounded-full bg-jet [animation-delay:-0.1s]" />
+                        <span className="h-1 w-1 animate-bounce rounded-full bg-jet" />
+                      </span>
+                      <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-slate-500">
+                        reading telemetry
+                      </span>
+                    </div>
+                  )}
+
+                  {msg.error && (
+                    <div className="mt-2 flex items-start gap-2 rounded-lg border border-red-400/25 bg-red-950/30 p-2.5">
+                      <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-400" />
+                      <span className="font-mono text-[10.5px] leading-relaxed text-red-200">
+                        {msg.error}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+          <div ref={messagesEndRef} />
+        </div>
       </div>
 
-      {/* Quick-Action Prompt Chips */}
-      <div className="border-t border-slate-800/80 px-3 pt-2.5 pb-1.5">
-        <div className="mb-1.5 flex items-center gap-1 font-mono text-[10px] uppercase tracking-wider text-slate-500">
-          <Sparkles className="h-3 w-3 text-cyan-400" />
-          <span>Quick Commands</span>
-        </div>
-        <div className="flex flex-wrap gap-1.5">
-          {QUICK_PROMPTS.map((prompt) => (
-            <button
-              key={prompt}
-              type="button"
-              disabled={isStreaming}
-              onClick={() => sendMessage(prompt)}
-              className="rounded-md border border-slate-800 bg-slate-900/90 px-2 py-1 text-left font-mono text-[10px] text-slate-300 transition hover:border-cyan-500/50 hover:text-cyan-300 disabled:opacity-40"
-            >
-              {prompt}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Prompt Input Bar */}
-      <div className="p-3 pt-1.5">
-        <div className="flex items-end gap-2 rounded-xl border border-slate-800 bg-slate-900/90 p-2 focus-within:border-cyan-500/60">
+      {/* Composer */}
+      <div className="shrink-0 border-t border-white/[0.06] p-3">
+        <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-2 transition focus-within:border-jet/40 focus-within:bg-white/[0.045]">
           <textarea
             rows={2}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Ask AeroTwin about live flights, SIGMETs, delays, or globe navigation..."
-            className="flex-1 resize-none bg-transparent text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none"
+            placeholder="Ask about flights, SIGMETs, routes or the globe…"
+            className="w-full resize-none bg-transparent px-1.5 pt-0.5 text-[12.5px] leading-relaxed text-slate-100 placeholder:text-slate-600 focus:outline-none"
           />
-          {isStreaming ? (
-            <button
-              type="button"
-              onClick={stopStreaming}
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-red-500/50 bg-red-500/20 text-red-300 transition hover:bg-red-500/30"
-              title="Pause / Stop response"
-            >
-              <Square className="h-3.5 w-3.5 fill-current" />
-            </button>
-          ) : (
-            <button
-              type="button"
-              disabled={!input.trim()}
-              onClick={() => sendMessage()}
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-cyan-500 text-slate-950 transition hover:bg-cyan-400 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-600"
-              title="Send command"
-            >
-              <Send className="h-4 w-4" />
-            </button>
-          )}
+          <div className="flex items-center justify-between gap-2 px-1">
+            <span className="font-mono text-[8.5px] uppercase tracking-[0.14em] text-slate-600">
+              enter to send · shift+enter newline
+            </span>
+            {isStreaming ? (
+              <button
+                type="button"
+                onClick={stopStreaming}
+                className="flex h-7 w-7 items-center justify-center rounded-lg border border-red-400/30 bg-red-400/10 text-red-300 transition hover:bg-red-400/20"
+                title="Stop response"
+              >
+                <Square className="h-3 w-3 fill-current" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={!input.trim()}
+                onClick={() => sendMessage()}
+                className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-ice to-jet text-ink-950 transition hover:brightness-110 disabled:cursor-not-allowed disabled:from-white/10 disabled:to-white/10 disabled:text-slate-600"
+                title="Send"
+              >
+                <ArrowUp className="h-3.5 w-3.5" strokeWidth={2.5} />
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>

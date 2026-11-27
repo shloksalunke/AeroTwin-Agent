@@ -113,11 +113,26 @@ export interface ChatMessage {
   error?: string;
 }
 
+export interface EtlStatus {
+  last_run?: string | null;
+  mode?: "live" | "simulation" | string;
+  flights_count?: number;
+  hazards_count?: number;
+  [key: string]: unknown;
+}
+
 export interface HealthStatus {
   status: string;
   database?: string;
+  etl?: EtlStatus;
+  ws_clients?: number;
+  /** Legacy fields kept optional for backwards compatibility. */
   simulation_mode?: boolean;
   last_etl_sync?: string | null;
   active_flights?: number;
-  active_hazards?: number;
+}
+
+/** True when the backend reports a healthy, database-backed feed. */
+export function isBackendHealthy(health: HealthStatus | null): boolean {
+  return health?.status === "ok" || health?.status === "healthy";
 }

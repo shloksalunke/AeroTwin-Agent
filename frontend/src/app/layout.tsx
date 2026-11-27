@@ -1,10 +1,17 @@
 import type { Metadata } from "next";
-import { Inter, JetBrains_Mono } from "next/font/google";
+import { Inter, JetBrains_Mono, Sora } from "next/font/google";
 import "./globals.css";
 
 const inter = Inter({
   subsets: ["latin"],
   variable: "--font-inter",
+  display: "swap",
+});
+
+const sora = Sora({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-sora",
   display: "swap",
 });
 
@@ -15,9 +22,9 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "AeroTwin Agent | AI Airspace Digital Twin & Command Center",
+  title: "AeroTwin — Spatial AI agent for live airspace",
   description:
-    "Real-time 2D/3D airspace telemetry, weather hazard tracking, and multi-provider MCP AI command center.",
+    "A living digital twin of the sky: live flight telemetry, NOAA SIGMETs and spatial reasoning in one command surface.",
 };
 
 export default function RootLayout({
@@ -26,8 +33,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${inter.variable} ${jetbrainsMono.variable} dark`}>
-      <body className="bg-slate-950 text-slate-100 font-sans antialiased selection:bg-cyan-500/30 selection:text-cyan-200 overflow-x-hidden">
+    <html
+      lang="en"
+      className={`${inter.variable} ${sora.variable} ${jetbrainsMono.variable} dark`}
+    >
+      <body className="bg-ink-950 font-sans text-slate-100 antialiased selection:bg-jet/25 selection:text-white">
         {children}
       </body>
     </html>
