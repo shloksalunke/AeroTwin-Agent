@@ -12,23 +12,23 @@ interface ThemeContextValue {
 }
 
 const ThemeContext = createContext<ThemeContextValue>({
-  theme: "dark",
+  theme: "light",
   toggleTheme: () => {},
   setTheme: () => {},
 });
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>("dark");
+  const [theme, setThemeState] = useState<Theme>("light");
 
   useEffect(() => {
     try {
       const stored = localStorage.getItem("aerotwin_theme");
       const initial: Theme =
-        stored === "light" || stored === "dark" ? stored : "dark";
+        stored === "light" || stored === "dark" ? stored : "light";
       setThemeState(initial);
       document.documentElement.classList.toggle("dark", initial === "dark");
     } catch {
-      document.documentElement.classList.add("dark");
+      document.documentElement.classList.remove("dark");
     }
   }, []);
 

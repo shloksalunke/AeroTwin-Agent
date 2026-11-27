@@ -362,6 +362,9 @@ export default function ChatPanel({
     const trimmed = (queryText ?? input).trim();
     if (!trimmed || (isStreaming && !baseMessages)) return;
 
+    // Clear previous flight highlights as soon as a new prompt is submitted
+    onGlobeCommand({ action: "clear_highlights", _issuedAt: Date.now() });
+
     if (!queryText) setInput("");
 
     const sourceMessages = baseMessages ?? messages;

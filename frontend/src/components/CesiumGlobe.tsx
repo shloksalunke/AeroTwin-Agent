@@ -459,6 +459,15 @@ export default function CesiumGlobe({
         break;
       }
 
+      case "clear_highlights": {
+        cmdFlightsRef.current = [];
+        setHighlightedIds(new Set());
+        waveActiveUntilRef.current = 0;
+        wavesSourceRef.current?.entities.removeAll();
+        setLastCommandLabel("HIGHLIGHTS CLEARED");
+        break;
+      }
+
       case "reset_view": {
         cmdFlightsRef.current = [];
         setHighlightedIds(new Set());

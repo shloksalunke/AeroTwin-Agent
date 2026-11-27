@@ -38,7 +38,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${plusJakarta.variable} ${lora.variable} ${jetbrainsMono.variable} dark`}
+      className={`${plusJakarta.variable} ${lora.variable} ${jetbrainsMono.variable}`}
       suppressHydrationWarning
     >
       <body className="bg-canvas font-sans text-ink-primary antialiased">

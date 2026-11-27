@@ -54,6 +54,7 @@ export interface GlobeStormOverlayItem {
 export type GlobeAction =
   | "fly_to"
   | "highlight_flights"
+  | "clear_highlights"
   | "show_storm_overlay"
   | "reset_view";
 

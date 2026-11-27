@@ -112,21 +112,21 @@ function KpiCard({
   }[tone];
 
   return (
-    <div className="flex flex-col justify-between rounded-xl border border-border-subtle bg-elevated/45 px-3.5 py-3 transition hover:border-border-strong">
-      <div className="flex items-center justify-between gap-2">
-        <span className="eyebrow text-[10.5px] text-ink-muted">{label}</span>
+    <div className="flex flex-col justify-between rounded-lg border border-border-subtle bg-elevated/45 px-2.5 py-1.5 transition hover:border-border-strong">
+      <div className="flex items-center justify-between gap-1.5">
+        <span className="eyebrow text-[9.5px] text-ink-muted">{label}</span>
         <span
-          className={`flex h-7 w-7 items-center justify-center rounded-lg border ${toneClass}`}
+          className={`flex h-5 w-5 items-center justify-center rounded-md border ${toneClass}`}
         >
-          <Icon className="h-4 w-4" strokeWidth={1.8} />
+          <Icon className="h-3 w-3" strokeWidth={1.8} />
         </span>
       </div>
-      <div className="mt-2 flex items-baseline justify-between gap-2">
-        <p className="font-serif text-2xl font-semibold leading-none tracking-tight text-ink-primary">
+      <div className="mt-1 flex items-baseline justify-between gap-1.5">
+        <p className="font-serif text-lg font-semibold leading-none tracking-tight text-ink-primary">
           {value}
         </p>
         {sub && (
-          <span className="truncate font-mono text-[11px] text-ink-muted">
+          <span className="truncate font-mono text-[10px] text-ink-muted">
             {sub}
           </span>
         )}
@@ -316,7 +316,7 @@ export default function AnalyticsDashboard({
   return (
     <div className="luxury-panel flex h-full flex-col overflow-hidden">
       {/* Header & Tabs */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle px-4 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle px-3.5 py-2">
         <div className="flex items-center gap-2">
           <Layers className="h-4 w-4 text-copper" strokeWidth={1.8} />
           <span className="font-serif text-[17px] font-medium text-ink-primary">
@@ -375,7 +375,7 @@ export default function AnalyticsDashboard({
       </div>
 
       {/* KPI Matrix Strip */}
-      <div className="grid grid-cols-2 gap-2.5 border-b border-border-subtle px-4 py-2.5 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 border-b border-border-subtle px-3.5 py-2 sm:grid-cols-4">
         <KpiCard
           icon={Plane}
           label="Airborne"
@@ -407,7 +407,7 @@ export default function AnalyticsDashboard({
       </div>
 
       {/* Main Content Area */}
-      <div className="min-h-0 flex-1 overflow-y-auto p-4">
+      <div className="min-h-0 flex-1 overflow-y-auto p-3">
         {chartConfig ? (
           <div className="flex h-full min-h-[190px] flex-col rounded-xl border border-border-subtle bg-elevated/25 p-3">
             <AiChart config={chartConfig} />

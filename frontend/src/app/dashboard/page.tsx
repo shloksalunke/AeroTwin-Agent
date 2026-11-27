@@ -300,7 +300,7 @@ export default function CommandCenterPage() {
       {/* Main Command Grid */}
       <main className="grid min-h-0 flex-1 grid-cols-1 gap-3 p-2.5 sm:gap-3.5 sm:p-3.5 lg:grid-cols-12">
         <section className="flex min-h-0 flex-col gap-3 sm:gap-3.5 lg:col-span-8">
-          <div className="relative h-[340px] sm:h-[420px] lg:h-auto lg:min-h-0 lg:flex-[1.35]">
+          <div className="relative h-[340px] sm:h-[420px] lg:h-auto lg:min-h-0 lg:flex-[1.1]">
             <CesiumGlobe
               flights={flights}
               hazards={hazards}
