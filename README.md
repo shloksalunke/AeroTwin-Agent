@@ -1,5 +1,7 @@
 # AeroTwin Agent — Autonomous Airspace & Flight Disruption Digital Twin
 
+**Live App:** https://aerotwin-agent.vercel.app/
+
 An end-to-end **Agentic AI + Model Context Protocol (MCP)** aviation operations command center. Streams live global flight telemetry (OpenSky Network) and active weather hazards (NOAA SIGMETs/AIRMETs) into a **CesiumJS 2D/3D airspace twin**, paired with a **FastAPI + FastMCP** multi-turn AI copilot backed by **Neon PostgreSQL (`pgvector`)** and **DuckDB (Parquet)**.
 
 ---
