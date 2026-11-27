@@ -75,17 +75,23 @@ globe_manager = GlobeConnectionManager()
 # Lifespan (startup / shutdown)
 # ---------------------------------------------------------------------------
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
+async def _init_db_and_etl() -> None:
+    """Initialize DB pool and run first ETL cycle in the background."""
     try:
         await get_pool()
         logger.info("Database pool initialized.")
         await run_etl()
+        logger.info("Initial ETL cycle complete.")
     except Exception as exc:
         logger.warning(
             "Startup DB/ETL init failed (check DATABASE_URL / PostgreSQL): %s", exc
         )
 
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Fire DB init + ETL in background so uvicorn binds the port immediately
+    asyncio.create_task(_init_db_and_etl())
     start_scheduler()
     asyncio.create_task(asyncio.to_thread(preload_embedder))
     yield
