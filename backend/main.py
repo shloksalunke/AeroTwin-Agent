@@ -26,6 +26,7 @@ from pydantic import BaseModel
 from agent import preload_embedder, run_agent_stream
 from db import close_pool, fetch_all, get_pool
 from etl_pipeline import get_etl_status, run_etl, start_scheduler, stop_scheduler
+from mcp_server import compute_freshness, get_data_freshness
 
 load_dotenv()
 logging.basicConfig(
@@ -139,11 +140,13 @@ async def health_check() -> Dict[str, Any]:
     except Exception:
         db_ok = False
 
+    freshness = await get_data_freshness("all") if db_ok else compute_freshness(None)
     return {
         "status": "ok" if db_ok else "degraded",
         "database": "connected" if db_ok else "disconnected",
         "etl": get_etl_status(),
         "ws_clients": len(globe_manager.active_connections),
+        **freshness,
     }
 
 
@@ -154,20 +157,25 @@ async def get_live_flights(limit: int = 1200) -> Dict[str, Any]:
             """
             SELECT icao24, callsign, origin_country, longitude, latitude,
                    baro_altitude, velocity, true_track, vertical_rate,
-                   on_ground, last_contact, squawk, updated_at
+                   on_ground, last_contact, squawk,
+                   COALESCE(fetched_at, updated_at) AS fetched_at,
+                   updated_at
             FROM live_flights
             ORDER BY updated_at DESC
             LIMIT $1;
             """,
             limit,
         )
+        latest_ts = rows[0].get("fetched_at") or rows[0].get("updated_at") if rows else None
         for r in rows:
-            if r.get("updated_at"):
-                r["updated_at"] = r["updated_at"].isoformat()
-        return {"count": len(rows), "flights": rows}
+            for dt_key in ("fetched_at", "updated_at"):
+                if r.get(dt_key):
+                    r[dt_key] = r[dt_key].isoformat()
+        freshness = compute_freshness(latest_ts)
+        return {"count": len(rows), "flights": rows, **freshness}
     except Exception as exc:
         logger.error("Failed to fetch live_flights: %s", exc)
-        return {"count": 0, "flights": [], "error": str(exc)}
+        return {"count": 0, "flights": [], "error": str(exc), **compute_freshness(None)}
 
 
 @app.get("/api/weather")
@@ -181,16 +189,18 @@ async def get_weather_hazards() -> Dict[str, Any]:
             ORDER BY updated_at DESC;
             """
         )
+        latest_ts = rows[0].get("updated_at") if rows else None
         for r in rows:
             for dt_key in ("valid_from", "valid_to", "updated_at"):
                 if r.get(dt_key):
                     r[dt_key] = r[dt_key].isoformat()
             if isinstance(r.get("polygon_coords"), str):
                 r["polygon_coords"] = json.loads(r["polygon_coords"])
-        return {"count": len(rows), "hazards": rows}
+        freshness = compute_freshness(latest_ts)
+        return {"count": len(rows), "hazards": rows, **freshness}
     except Exception as exc:
         logger.error("Failed to fetch weather_hazards: %s", exc)
-        return {"count": 0, "hazards": [], "error": str(exc)}
+        return {"count": 0, "hazards": [], "error": str(exc), **compute_freshness(None)}
 
 
 @app.post("/api/etl/trigger")

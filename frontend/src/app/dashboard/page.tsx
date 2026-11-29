@@ -22,7 +22,7 @@ import ChatPanel from "@/components/ChatPanel";
 import BrandMark, { Wordmark } from "@/components/BrandMark";
 import HelpDialog from "@/components/HelpDialog";
 import { ThemeToggle } from "@/components/ThemeProvider";
-import { isBackendHealthy } from "@/types/aerotwin";
+import { formatUtcHHMM, isBackendHealthy } from "@/types/aerotwin";
 import type {
   ChartConfig,
   Flight,
@@ -65,6 +65,8 @@ export default function CommandCenterPage() {
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncMessage, setSyncMessage] = useState<string | null>(null);
   const [lastSync, setLastSync] = useState<string | null>(null);
+  const [dataAsOf, setDataAsOf] = useState<string | null>(null);
+  const [lastGoodDataAt, setLastGoodDataAt] = useState<string | null>(null);
 
   const [provider, setProvider] = useState<LLMProvider>("gemini");
   const [apiKey, setApiKey] = useState<string>("");
@@ -131,6 +133,17 @@ export default function CommandCenterPage() {
           ? flightsJson
           : flightsJson.flights ?? [];
         setFlights(list);
+        const ts: string | null =
+          flightsJson.data_as_of ??
+          list[0]?.fetched_at ??
+          list[0]?.updated_at ??
+          healthJson.data_as_of ??
+          healthJson.etl?.last_run ??
+          null;
+        if (ts) {
+          setDataAsOf(ts);
+          if (list.length > 0) setLastGoodDataAt(ts);
+        }
       }
 
       if (weatherRes.ok) {
@@ -182,6 +195,11 @@ export default function CommandCenterPage() {
     }
   };
 
+  const etlStatus = String(health?.etl?.status ?? "");
+  const ingestionFailed =
+    etlStatus.startsWith("db_error") || etlStatus === "error";
+  const dataUnavailable = backendOffline || ingestionFailed;
+  const lastGoodUtc = formatUtcHHMM(lastGoodDataAt ?? dataAsOf);
   const online = !backendOffline && isBackendHealthy(health);
 
   return (
@@ -277,14 +295,15 @@ export default function CommandCenterPage() {
         </div>
       </header>
 
-      {/* Offline Banner */}
-      {backendOffline && (
+      {/* Offline / Ingestion Failure Banner */}
+      {dataUnavailable && (
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-rose-500/25 bg-rose-500/10 px-4 py-2">
           <p className="flex items-center gap-2 font-mono text-xs text-rose-500">
             <WifiOff className="h-3.5 w-3.5 shrink-0" />
             <span className="break-all">
-              Unable to reach telemetry backend at{" "}
-              <code className="underline">{API_BASE}</code>
+              {lastGoodUtc
+                ? `Data unavailable — last good data from ${lastGoodUtc}`
+                : `Data unavailable — unable to reach telemetry backend at ${API_BASE}`}
             </span>
           </p>
           <button
@@ -306,6 +325,8 @@ export default function CommandCenterPage() {
               hazards={hazards}
               globeCommand={globeCommand}
               onSelectFlight={setSelectedFlight}
+              dataAsOf={dataAsOf}
+              isDataUnavailable={dataUnavailable}
             />
 
             {/* Selected Aircraft Inspector */}
@@ -315,6 +336,9 @@ export default function CommandCenterPage() {
                   <div className="min-w-0">
                     <p className="eyebrow flex items-center gap-1.5 text-[10px] text-copper">
                       <Plane className="h-3 w-3" /> Selected Flight
+                      <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[8.5px] font-medium text-amber-600 dark:text-amber-400">
+                        Projected position
+                      </span>
                     </p>
                     <p className="mt-1 truncate font-serif text-xl font-medium text-ink-primary">
                       {(selectedFlight.callsign || selectedFlight.icao24).trim()}
@@ -371,6 +395,7 @@ export default function CommandCenterPage() {
               health={health}
               chartConfig={chartConfig}
               lastSync={lastSync}
+              dataAsOf={dataAsOf}
               onClearChart={() => setChartConfig(null)}
             />
           </div>

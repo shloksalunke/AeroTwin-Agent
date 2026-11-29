@@ -11,6 +11,7 @@ Tools:
 import json
 import logging
 import re
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 import geopandas as gpd
@@ -57,6 +58,66 @@ def _rows_to_json(rows: List[Dict[str, Any]]) -> str:
     return json.dumps(rows, default=_default)
 
 
+STALE_THRESHOLD_SECONDS = 300
+
+
+def compute_freshness(
+    data_as_of: Optional[datetime],
+    now: Optional[datetime] = None,
+) -> Dict[str, Any]:
+    """Return ISO 8601 UTC timestamp, age in seconds, and stale flag (>5 min)."""
+    if data_as_of is None:
+        return {"data_as_of": None, "age_seconds": None, "is_stale": True}
+
+    dt_utc = (
+        data_as_of.replace(tzinfo=timezone.utc)
+        if data_as_of.tzinfo is None
+        else data_as_of.astimezone(timezone.utc)
+    )
+    ref_utc = (
+        datetime.now(timezone.utc)
+        if now is None
+        else (
+            now.replace(tzinfo=timezone.utc)
+            if now.tzinfo is None
+            else now.astimezone(timezone.utc)
+        )
+    )
+    age_seconds = max(0, int((ref_utc - dt_utc).total_seconds()))
+    return {
+        "data_as_of": dt_utc.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "age_seconds": age_seconds,
+        "is_stale": age_seconds > STALE_THRESHOLD_SECONDS,
+    }
+
+
+async def get_data_freshness(source: str = "all") -> Dict[str, Any]:
+    """Query the latest ingestion timestamp from PostgreSQL for freshness metadata."""
+    try:
+        flight_ts: Optional[datetime] = None
+        weather_ts: Optional[datetime] = None
+        if source in ("all", "flights"):
+            rows = await fetch_all(
+                "SELECT MAX(COALESCE(fetched_at, updated_at)) AS ts FROM live_flights;"
+            )
+            flight_ts = rows[0].get("ts") if rows else None
+        if source in ("all", "weather"):
+            rows = await fetch_all("SELECT MAX(updated_at) AS ts FROM weather_hazards;")
+            weather_ts = rows[0].get("ts") if rows else None
+
+        if source == "weather":
+            chosen = weather_ts or flight_ts
+        elif source == "flights":
+            chosen = flight_ts or weather_ts
+        else:
+            timestamps = [t for t in (flight_ts, weather_ts) if t is not None]
+            chosen = min(timestamps) if timestamps else None
+        return compute_freshness(chosen)
+    except Exception as exc:
+        logger.warning("Failed to compute data freshness: %s", exc)
+        return compute_freshness(None)
+
+
 # ===========================================================================
 # Tool 1 — sql_tool
 # ===========================================================================
@@ -84,7 +145,14 @@ async def sql_tool(
     else:
         rows = await fetch_all(query)
 
-    return _rows_to_json(rows)
+    freshness = await get_data_freshness("all")
+    return json.dumps(
+        {
+            "rows": json.loads(_rows_to_json(rows)),
+            "row_count": len(rows),
+            **freshness,
+        }
+    )
 
 
 # ===========================================================================
@@ -127,7 +195,15 @@ async def geo_tool(
     hazard_rows = await fetch_all(hazard_sql)
 
     if not flight_rows or not hazard_rows:
-        return json.dumps({"intersections": [], "near_misses": [], "total_checked": 0})
+        freshness = await get_data_freshness("all")
+        return json.dumps(
+            {
+                "intersections": [],
+                "near_misses": [],
+                "total_checked": 0,
+                **freshness,
+            }
+        )
 
     # ---- build GeoDataFrames ----------------------------------------------
     flight_points = [
@@ -162,7 +238,15 @@ async def geo_tool(
             logger.warning("Could not parse storm polygon %s: %s", h["hazard_id"], exc)
 
     if not storm_polys:
-        return json.dumps({"intersections": [], "near_misses": [], "total_checked": len(flight_points)})
+        freshness = await get_data_freshness("all")
+        return json.dumps(
+            {
+                "intersections": [],
+                "near_misses": [],
+                "total_checked": len(flight_points),
+                **freshness,
+            }
+        )
 
     storms_gdf = gpd.GeoDataFrame(storm_polys, crs="EPSG:4326")
 
@@ -208,12 +292,14 @@ async def geo_tool(
                     }
                 )
 
+    freshness = await get_data_freshness("all")
     return json.dumps(
         {
             "intersections": intersections,
             "near_misses": near_misses,
             "total_checked": len(flight_points),
             "storms_checked": len(storm_polys),
+            **freshness,
         }
     )
 
@@ -417,6 +503,8 @@ async def viz_tool(
     else:
         config = _build_bar_config(metric, data, keys)  # default to bar
 
+    freshness = await get_data_freshness("all")
+    config.update(freshness)
     return json.dumps(config)
 
 
@@ -536,4 +624,6 @@ async def globe_control_tool(
             "Choose from: fly_to, highlight_flights, show_storm_overlay, reset_view."
         )
 
+    freshness = await get_data_freshness("all")
+    payload.update(freshness)
     return json.dumps(payload)

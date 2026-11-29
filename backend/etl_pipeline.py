@@ -38,6 +38,7 @@ ETL_INTERVAL_MINUTES = int(os.getenv("ETL_INTERVAL_MINUTES", "3"))
 
 _scheduler: Optional[AsyncIOScheduler] = None
 _etl_cycle_count = 0
+_schema_migrated = False
 _last_etl_status: Dict[str, Any] = {
     "last_run": None,
     "mode": "unknown",
@@ -380,15 +381,22 @@ async def backfill_rag_embeddings() -> int:
 
 async def run_etl() -> Dict[str, Any]:
     """Execute one full ETL cycle: OpenSky + NOAA → Postgres + Parquet + RAG."""
-    global _last_etl_status
+    global _last_etl_status, _schema_migrated
     _last_etl_status["status"] = "running"
 
+    cycle_fetched_at = datetime.now(timezone.utc)
     flights, flight_mode = await fetch_opensky()
     hazards, hazard_mode = await fetch_noaa_sigmets()
 
     try:
         pool = await get_pool()
         async with pool.acquire() as conn:
+            if not _schema_migrated:
+                await conn.execute(
+                    "ALTER TABLE live_flights ADD COLUMN IF NOT EXISTS fetched_at TIMESTAMPTZ DEFAULT NOW();"
+                )
+                _schema_migrated = True
+
             # Refresh live_flights
             await conn.execute("DELETE FROM live_flights;")
             await conn.executemany(
@@ -396,9 +404,9 @@ async def run_etl() -> Dict[str, Any]:
                 INSERT INTO live_flights (
                     icao24, callsign, origin_country, longitude, latitude,
                     baro_altitude, velocity, true_track, vertical_rate,
-                    on_ground, last_contact, squawk, updated_at
+                    on_ground, last_contact, squawk, fetched_at, updated_at
                 ) VALUES (
-                    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NOW()
+                    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, NOW()
                 )
                 ON CONFLICT (icao24) DO UPDATE SET
                     callsign = EXCLUDED.callsign,
@@ -408,6 +416,7 @@ async def run_etl() -> Dict[str, Any]:
                     velocity = EXCLUDED.velocity,
                     true_track = EXCLUDED.true_track,
                     vertical_rate = EXCLUDED.vertical_rate,
+                    fetched_at = EXCLUDED.fetched_at,
                     updated_at = NOW();
                 """,
                 [
@@ -424,6 +433,7 @@ async def run_etl() -> Dict[str, Any]:
                         f["on_ground"],
                         f["last_contact"],
                         f.get("squawk"),
+                        cycle_fetched_at,
                     )
                     for f in flights
                 ],
@@ -432,6 +442,8 @@ async def run_etl() -> Dict[str, Any]:
             # Refresh weather_hazards (clear expired/stale hazards, insert current)
             await conn.execute("DELETE FROM weather_hazards;")
             for h in hazards:
+                v_from = h.get("valid_from") or cycle_fetched_at
+                v_to = h.get("valid_to") or (cycle_fetched_at + timedelta(hours=4))
                 await conn.execute(
                     """
                     INSERT INTO weather_hazards (
@@ -455,8 +467,8 @@ async def run_etl() -> Dict[str, Any]:
                     h["severity"],
                     h["description"],
                     json.dumps(h["polygon_coords"]),
-                    h["valid_from"],
-                    h["valid_to"],
+                    v_from,
+                    v_to,
                     json.dumps(h.get("raw_json", {})),
                 )
     except Exception as exc:

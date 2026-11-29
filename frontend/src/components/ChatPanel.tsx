@@ -20,12 +20,13 @@ import {
   Terminal,
   X,
 } from "lucide-react";
-import type {
-  ChartConfig,
-  ChatMessage,
-  GlobeCommand,
-  LLMProvider,
-  ToolCallEvent,
+import {
+  formatUtcHHMM,
+  type ChartConfig,
+  type ChatMessage,
+  type GlobeCommand,
+  type LLMProvider,
+  type ToolCallEvent,
 } from "@/types/aerotwin";
 
 const API_BASE =
@@ -524,6 +525,18 @@ export default function ChatPanel({
                     // ignore partial JSON
                   }
                 }
+              } else if (evt.type === "freshness") {
+                if (evt.content && typeof evt.content === "object") {
+                  const ts = evt.content.data_as_of ?? null;
+                  const stale = Boolean(evt.content.is_stale);
+                  setMessages((prev) =>
+                    prev.map((m) =>
+                      m.id === assistantId
+                        ? { ...m, dataAsOf: ts, isStale: stale }
+                        : m
+                    )
+                  );
+                }
               } else if (evt.type === "globe_command") {
                 if (evt.content && typeof evt.content === "object") {
                   onGlobeCommand({
@@ -884,6 +897,18 @@ export default function ChatPanel({
                   <div className="rounded-2xl border border-border-subtle bg-surface px-4 py-3 shadow-sm">
                     <FormattedMessage content={msg.content} />
                     {msg.isStreaming && <span className="caret" />}
+                    {!msg.isStreaming && msg.dataAsOf && (
+                      <div className="mt-2 flex items-center justify-between border-t border-border-subtle pt-1.5 font-mono text-[10px] text-ink-muted">
+                        <span>
+                          as of {formatUtcHHMM(msg.dataAsOf) ?? msg.dataAsOf}
+                        </span>
+                        {msg.isStale && (
+                          <span className="text-rose-500">
+                            stale (&gt;5m old)
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </div>
                 )}
 

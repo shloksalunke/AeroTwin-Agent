@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS live_flights (
     on_ground BOOLEAN,
     last_contact BIGINT,
     squawk VARCHAR(10),
+    fetched_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 

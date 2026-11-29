@@ -145,14 +145,21 @@ _MAX_TOOL_RESULT_CHARS = 3000
 
 
 def _cap_tool_result(result_str: str, tool_name: str) -> str:
-    """If result is too large, keep first N chars + summary note."""
-    if len(result_str) <= _MAX_TOOL_RESULT_CHARS:
+    """If result is too large, keep first 25 rows while preserving freshness metadata."""
+    if tool_name in ("viz_tool", "globe_control_tool") or len(result_str) <= _MAX_TOOL_RESULT_CHARS:
         return result_str
     try:
-        rows = json.loads(result_str)
-        if isinstance(rows, list):
-            capped = rows[:25]
-            note = f"\n... (showing 25 of {len(rows)} total rows)"
+        parsed = json.loads(result_str)
+        if isinstance(parsed, dict) and isinstance(parsed.get("rows"), list):
+            capped = {
+                **parsed,
+                "rows": parsed["rows"][:25],
+                "truncated_note": f"Showing 25 of {len(parsed['rows'])} total rows",
+            }
+            return json.dumps(capped)
+        if isinstance(parsed, list):
+            capped = parsed[:25]
+            note = f"\n... (showing 25 of {len(parsed)} total rows)"
             return json.dumps(capped) + note
     except Exception:
         pass
@@ -482,10 +489,11 @@ async def _call_groq(
         req_kwargs: Dict[str, Any] = {
             "model": model_name,
             "messages": openai_msgs,
-            "tools": groq_tools,
-            "tool_choice": "auto",
             "max_tokens": 4096,
         }
+        if groq_tools:
+            req_kwargs["tools"] = groq_tools
+            req_kwargs["tool_choice"] = "auto"
         if "gpt-oss" in model_name:
             req_kwargs["reasoning_effort"] = "low"
         try:
@@ -552,13 +560,17 @@ You have real-time access to live flight telemetry, weather hazards (SIGMETs), h
 and 3-D globe control.
 
 Always:
-1. Use sql_tool to query live/historical flight or weather data when answering factual questions.
-2. Use geo_tool for spatial proximity and storm-intercept questions.
+1. Use sql_tool to query live/historical flight or weather data when answering factual questions. Run at most 1-2 targeted SQL queries; NEVER repeat similar exploratory SQL queries.
+2. Use geo_tool IMMEDIATELY on step 1 for spatial proximity, turbulence, or storm-intercept questions (do not run exploratory sql_tool queries first).
 3. AUTOMATIC MAP SYNC: Whenever your answer identifies specific flights (from sql_tool or geo_tool), ALWAYS also call globe_control_tool(action="highlight_flights", flight_ids=[...], highlight_color="#EF4444") with their icao24/callsigns so they turn bright red with radar waves and the map zooms to them. When focusing on a region/storm without specific flights, call globe_control_tool(action="fly_to", lat=..., lng=...).
 4. AUTOMATIC CHART SYNC: Whenever the user asks for ANY chart, graph, breakdown, distribution, delays, disruptions by region, or storm impacts, IMMEDIATELY call viz_tool(chart_type=..., metric=...) on step 1 — DO NOT run exploratory sql_tool queries first because viz_tool already queries DuckDB and PostgreSQL internally. IMPORTANT: chart_type MUST be one of 'bar', 'line', 'scatter', or 'area' (NEVER use 'histogram' or 'pie' — use 'bar' for distributions). Valid metrics: 'flight_delays', 'disruptions_by_region', 'storm_impacts', 'altitude_distribution'.
 5. Synthesise tool results into clear, concise answers. NEVER paste raw JSON from viz_tool or globe_control_tool into your text reply — the dashboard and map already render them automatically; summarise key takeaways in bullet points or a compact Markdown table instead.
-6. When uncertain about a tool call argument, make a reasonable default choice.
-7. For sql queries returning large results, include LIMIT 20-50 to keep responses concise.
+6. DATA FRESHNESS (MANDATORY): Every tool response includes `data_as_of` (ISO 8601 UTC), `age_seconds`, and `is_stale`. NEVER invent or guess a timestamp — ALWAYS compute it from `data_as_of` and `age_seconds` returned by the tools. Whenever your answer uses flight or weather data, end with a line:
+   `Data as of HH:MM UTC (<X> min ago)` (or `<1 min ago` when `age_seconds < 60`).
+   If `is_stale` is true (`age_seconds > 300`), add a short warning that the snapshot is stale (>5 min old).
+   For turbulence or SIGMET answers, also note that aircraft positions and storm zones may have changed since the last refresh.
+7. When uncertain about a tool call argument, make a reasonable default choice.
+8. For sql queries returning large results, include LIMIT 20-50 to keep responses concise.
 
 Respond in a professional aviation-operations tone. Use ICAO/IATA standards where applicable.
 Format every response cleanly in Markdown: use short headings (###), bullet points (- **Label:** detail), and compact Markdown tables when listing multiple flights or SIGMETs.
@@ -638,6 +650,7 @@ async def run_agent_stream(
     messages.append({"role": "user", "content": user_query})
 
     tool_calls_log: List[Dict] = []
+    latest_freshness: Optional[Dict[str, Any]] = None
     full_answer = ""
 
     max_iterations = 6
@@ -713,6 +726,18 @@ async def run_agent_stream(
             tool_calls_log.append({"tool": tool_name, "args": tool_args, "result": result_str[:500]})
             yield _sse("tool_result", {"tool": tool_name, "result": result_str[:1000]})
 
+            try:
+                parsed_res = json.loads(result_str)
+                if isinstance(parsed_res, dict) and "data_as_of" in parsed_res:
+                    latest_freshness = {
+                        "data_as_of": parsed_res.get("data_as_of"),
+                        "age_seconds": parsed_res.get("age_seconds"),
+                        "is_stale": parsed_res.get("is_stale"),
+                    }
+                    yield _sse("freshness", latest_freshness)
+            except Exception:
+                pass
+
             # Broadcast globe & viz commands separately without truncation
             if tool_name == "globe_control_tool":
                 try:
@@ -739,6 +764,27 @@ async def run_agent_stream(
             "tool_calls": normalized_tcs,
         })
         messages.extend(tool_results_for_llm)
+
+    # 6b. If max_iterations was reached while still calling tools, force a final synthesis pass
+    if not full_answer:
+        try:
+            yield _sse("thinking", f"Synthesizing final answer with {provider.upper()}...")
+            synth_messages = messages + [
+                {
+                    "role": "user",
+                    "content": "Using only the tool results already collected above, provide your final concise Markdown answer now (no more tool calls).",
+                }
+            ]
+            synth_resp = await _call_llm(synth_messages, [], provider, api_key)
+            full_answer = (synth_resp.get("text") or "").strip()
+        except Exception as exc:
+            logger.warning("Final synthesis pass failed: %s", exc)
+
+        if not full_answer:
+            full_answer = "Tool execution completed, but the model did not return a text summary. Please try rephrasing or narrowing your query."
+
+        for i in range(0, len(full_answer), 48):
+            yield _sse("answer", full_answer[i : i + 48])
 
     # 7. Audit log
     await log_agent_audit(

@@ -28,11 +28,12 @@ import {
   Table2,
   X,
 } from "lucide-react";
-import type {
-  ChartConfig,
-  Flight,
-  HealthStatus,
-  WeatherHazard,
+import {
+  formatUtcHHMM,
+  type ChartConfig,
+  type Flight,
+  type HealthStatus,
+  type WeatherHazard,
 } from "@/types/aerotwin";
 
 interface AnalyticsDashboardProps {
@@ -41,6 +42,7 @@ interface AnalyticsDashboardProps {
   health: HealthStatus | null;
   chartConfig: ChartConfig | null;
   lastSync: string | null;
+  dataAsOf?: string | null;
   onClearChart?: () => void;
 }
 
@@ -235,6 +237,7 @@ export default function AnalyticsDashboard({
   hazards,
   chartConfig,
   lastSync,
+  dataAsOf,
   onClearChart,
 }: AnalyticsDashboardProps) {
   const [tab, setTab] = useState<Tab>("matrix");
@@ -410,7 +413,14 @@ export default function AnalyticsDashboard({
       <div className="min-h-0 flex-1 overflow-y-auto p-3">
         {chartConfig ? (
           <div className="flex h-full min-h-[190px] flex-col rounded-xl border border-border-subtle bg-elevated/25 p-3">
-            <AiChart config={chartConfig} />
+            <div className="min-h-0 flex-1">
+              <AiChart config={chartConfig} />
+            </div>
+            {(chartConfig.data_as_of || dataAsOf) && (
+              <p className="mt-1.5 text-right font-mono text-[10px] text-ink-muted">
+                as of {formatUtcHHMM(chartConfig.data_as_of ?? dataAsOf) ?? "—"}
+              </p>
+            )}
           </div>
         ) : tab === "matrix" ? (
           <div className="grid h-full min-h-[185px] grid-cols-1 gap-3.5 md:grid-cols-12">
@@ -421,7 +431,7 @@ export default function AnalyticsDashboard({
                   Altitude Band Matrix
                 </p>
                 <span className="eyebrow text-[10px] text-ink-muted">
-                  Flight count
+                  {dataAsOf ? `as of ${formatUtcHHMM(dataAsOf)}` : "Flight count"}
                 </span>
               </div>
               <div className="min-h-0 flex-1">
@@ -496,9 +506,16 @@ export default function AnalyticsDashboard({
         ) : tab === "hazards" ? (
           <div className="grid h-full min-h-[185px] grid-cols-1 gap-3.5 md:grid-cols-12">
             <div className="flex min-h-[170px] flex-col rounded-xl border border-border-subtle bg-elevated/30 p-3 md:col-span-5">
-              <p className="mb-2 text-xs font-semibold text-ink-primary">
-                Hazard Severity Split
-              </p>
+              <div className="mb-2 flex items-center justify-between">
+                <p className="text-xs font-semibold text-ink-primary">
+                  Hazard Severity Split
+                </p>
+                {dataAsOf && (
+                  <span className="font-mono text-[10px] text-ink-muted">
+                    as of {formatUtcHHMM(dataAsOf)}
+                  </span>
+                )}
+              </div>
               <div className="min-h-0 flex-1">
                 {hazardBreakdown.length === 0 ? (
                   <p className="py-10 text-center font-mono text-xs text-ink-muted">

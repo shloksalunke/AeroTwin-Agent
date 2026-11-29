@@ -13,6 +13,7 @@ export interface Flight {
   on_ground: boolean;
   last_contact?: number | null;
   squawk?: string | null;
+  fetched_at?: string | null;
   updated_at?: string;
 }
 
@@ -74,6 +75,9 @@ export interface GlobeCommand {
   highlight_color?: string;
   storms?: GlobeStormOverlayItem[];
   visible?: boolean;
+  data_as_of?: string | null;
+  age_seconds?: number | null;
+  is_stale?: boolean;
   _issuedAt?: number;
 }
 
@@ -84,6 +88,9 @@ export interface ChartConfig {
   xKey?: string;
   yKey?: string;
   colors?: Record<string, string> | string[];
+  data_as_of?: string | null;
+  age_seconds?: number | null;
+  is_stale?: boolean;
   chartConfig?: {
     type?: "bar" | "line" | "scatter" | "area";
     keys?: string[];
@@ -110,6 +117,8 @@ export interface ChatMessage {
   toolCalls?: ToolCallEvent[];
   provider?: LLMProvider;
   timestamp: string;
+  dataAsOf?: string | null;
+  isStale?: boolean;
   isStreaming?: boolean;
   error?: string;
 }
@@ -127,6 +136,9 @@ export interface HealthStatus {
   database?: string;
   etl?: EtlStatus;
   ws_clients?: number;
+  data_as_of?: string | null;
+  age_seconds?: number | null;
+  is_stale?: boolean;
   /** Legacy fields kept optional for backwards compatibility. */
   simulation_mode?: boolean;
   last_etl_sync?: string | null;
@@ -136,4 +148,24 @@ export interface HealthStatus {
 /** True when the backend reports a healthy, database-backed feed. */
 export function isBackendHealthy(health: HealthStatus | null): boolean {
   return health?.status === "ok" || health?.status === "healthy";
+}
+
+/** Format an ISO 8601 timestamp as "HH:MM UTC", or null if invalid. */
+export function formatUtcHHMM(iso?: string | null): string | null {
+  if (!iso) return null;
+  const ms = Date.parse(iso);
+  if (Number.isNaN(ms)) return null;
+  const d = new Date(ms);
+  const hh = String(d.getUTCHours()).padStart(2, "0");
+  const mm = String(d.getUTCMinutes()).padStart(2, "0");
+  return `${hh}:${mm} UTC`;
+}
+
+/** Format an age in seconds as "42s ago" or "3m 12s ago". */
+export function formatAgeSeconds(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds));
+  if (s < 60) return `${s}s ago`;
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${m}m ${rem}s ago`;
 }

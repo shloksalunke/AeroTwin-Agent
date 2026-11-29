@@ -5,6 +5,7 @@ import * as Cesium from "cesium";
 import "cesium/Build/Cesium/Widgets/widgets.css";
 import {
   Activity,
+  Clock,
   CloudLightning,
   Compass,
   Eye,
@@ -18,12 +19,14 @@ import {
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
-import type {
-  Flight,
-  GeoJsonPolygon,
-  GlobeCommand,
-  HighlightedFlight,
-  WeatherHazard,
+import {
+  formatAgeSeconds,
+  formatUtcHHMM,
+  type Flight,
+  type GeoJsonPolygon,
+  type GlobeCommand,
+  type HighlightedFlight,
+  type WeatherHazard,
 } from "@/types/aerotwin";
 
 const WS_URL =
@@ -36,6 +39,8 @@ interface CesiumGlobeProps {
   hazards: WeatherHazard[];
   globeCommand: GlobeCommand | null;
   onSelectFlight?: (flight: Flight) => void;
+  dataAsOf?: string | null;
+  isDataUnavailable?: boolean;
 }
 
 interface HoverInfo {
@@ -149,6 +154,8 @@ export default function CesiumGlobe({
   hazards,
   globeCommand,
   onSelectFlight,
+  dataAsOf,
+  isDataUnavailable = false,
 }: CesiumGlobeProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const viewerRef = useRef<Cesium.Viewer | null>(null);
@@ -183,6 +190,22 @@ export default function CesiumGlobe({
     null
   );
   const [hoverInfo, setHoverInfo] = useState<HoverInfo | null>(null);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+  useEffect(() => {
+    const t = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  const effectiveDataAsOf = dataAsOf ?? globeCommand?.data_as_of ?? null;
+  const parsedAsOfMs = effectiveDataAsOf ? Date.parse(effectiveDataAsOf) : NaN;
+  const ageSec = Number.isNaN(parsedAsOfMs)
+    ? null
+    : Math.max(0, Math.floor((nowMs - parsedAsOfMs) / 1000));
+  const isAging = ageSec !== null && ageSec > 180;
+  const isAgingRef = useRef<boolean>(false);
+  isAgingRef.current = isAging;
+  const utcTimeLabel = formatUtcHHMM(effectiveDataAsOf);
 
   const activeHazards = useMemo(
     () => dynamicHazards ?? hazards,
@@ -645,7 +668,9 @@ export default function CesiumGlobe({
                   outlineWidth: 2,
                 },
                 label: {
-                  text: (f.callsign || f.icao24).trim(),
+                  text: utcTimeLabel
+                    ? `${(f.callsign || f.icao24).trim()} · Based on data from ${utcTimeLabel}`
+                    : (f.callsign || f.icao24).trim(),
                   font: "600 11px 'JetBrains Mono', monospace",
                   fillColor: Cesium.Color.fromCssColorString("#F4EFE6"),
                   showBackground: true,
@@ -810,22 +835,26 @@ export default function CesiumGlobe({
       drStateRef.current.forEach((state, icao) => {
         if (!state.isHighlighted) return;
 
-        // Keep highlighted plane visibly larger and blinking bright red
+        const aging = isAgingRef.current;
+        const ringColorCss = aging ? "#F59E0B" : "#FF2E2E";
+
+        // Keep highlighted plane visibly larger and blinking bright red (softer if >3m old)
         const entity = flightsSource.entities.getById(`flight-${icao}`);
         if (entity && entity.billboard) {
           entity.billboard.color = new Cesium.ConstantProperty(
             pulseOn ? redBright : redFlash
           );
           entity.billboard.scale = new Cesium.ConstantProperty(
-            pulseOn ? 0.76 : 0.56
+            aging ? (pulseOn ? 0.68 : 0.54) : pulseOn ? 0.76 : 0.56
           );
         }
 
-        // Draw temporary expanding red radar waves for 8 seconds
+        // Draw temporary expanding radar waves (softer pulse when data >3 min old)
         if (wavesActive && wSource) {
           [phase1, phase2].forEach((p, ringIdx) => {
             const radiusM = 35_000 + p * 230_000; // 35 km -> 265 km
-            const alpha = Math.max(0.05, 0.75 * (1 - p));
+            const baseAlpha = aging ? 0.45 : 0.75;
+            const alpha = Math.max(0.04, baseAlpha * (1 - p));
             wSource.entities.add({
               id: `wave-${icao}-${ringIdx}`,
               position: Cesium.Cartesian3.fromDegrees(
@@ -837,13 +866,13 @@ export default function CesiumGlobe({
                 semiMajorAxis: radiusM,
                 semiMinorAxis: radiusM,
                 height: Math.max(1500, state.alt - 200),
-                material: Cesium.Color.fromCssColorString("#FF2E2E").withAlpha(
-                  alpha * 0.25
+                material: Cesium.Color.fromCssColorString(ringColorCss).withAlpha(
+                  aging ? alpha * 0.14 : alpha * 0.25
                 ),
                 outline: true,
                 outlineColor:
-                  Cesium.Color.fromCssColorString("#FF2E2E").withAlpha(alpha),
-                outlineWidth: 2,
+                  Cesium.Color.fromCssColorString(ringColorCss).withAlpha(alpha),
+                outlineWidth: aging ? 1 : 2,
               },
             });
           });
@@ -1058,6 +1087,30 @@ export default function CesiumGlobe({
           >
             <Radio className={`h-3 w-3 ${wsConnected ? "animate-pulse" : ""}`} />
             {wsConnected ? "live" : "standby"}
+          </span>
+          <span className="h-3.5 w-px bg-border-subtle" />
+          <span
+            title={
+              utcTimeLabel
+                ? `Data fetched at ${utcTimeLabel}`
+                : "Waiting for telemetry timestamp"
+            }
+            className={`flex items-center gap-1.5 font-mono text-[10px] tracking-[0.06em] ${
+              isDataUnavailable || ageSec === null || ageSec > 300
+                ? "text-rose-500"
+                : ageSec > 180
+                ? "text-amber-500"
+                : "text-emerald-500"
+            }`}
+          >
+            <Clock className="h-3 w-3" />
+            {isDataUnavailable
+              ? utcTimeLabel
+                ? `Stale (${utcTimeLabel})`
+                : "Unavailable"
+              : ageSec !== null
+              ? `Updated ${formatAgeSeconds(ageSec)}`
+              : "Awaiting sync"}
           </span>
         </div>
 
